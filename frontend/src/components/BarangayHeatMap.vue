@@ -121,6 +121,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { INCIDENT_TYPES, TAGUM_BARANGAYS } from '@/assets/tagumBarangays'
 
 const props = defineProps({
