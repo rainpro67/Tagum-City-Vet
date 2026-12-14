@@ -11,7 +11,7 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: '', redirect: '/dashboard' },
-      { path: 'dashboard', name: 'dashboard', component: () => import('@/pages/DashboardPage.vue') },
+      { path: 'dashboard', name: 'dashboard', component: () => import('../pages/DashboardPage.vue') },
       { path: 'heat-map', name: 'heat-map', component: () => import('@/pages/DashboardPage.vue'), props: { initialMapOpen: true } },
       { path: 'incidents', name: 'incidents', component: () => import('@/pages/IncidentsPage.vue') },
       { path: 'bookings', name: 'bookings', component: () => import('@/pages/BookingsPage.vue') },

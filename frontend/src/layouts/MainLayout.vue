@@ -91,7 +91,7 @@
           <a id="lo" class="lo" href="#" @click.prevent="openLogout">⇥ Logout</a>
         </aside>
 
-        <div class="ct">
+        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map' }">
           <router-view />
         </div>
       </div>
@@ -301,6 +301,7 @@ onBeforeUnmount(() => {
 
 /* ===== page area ===== */
 .ct{flex:1;min-width:0;padding:22px 28px 40px}
+.ct.ct-dashboard{padding-bottom:20px}
 
 /* ===== logout confirmation ===== */
 .lgo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(16,40,28,.45);padding:16px}
