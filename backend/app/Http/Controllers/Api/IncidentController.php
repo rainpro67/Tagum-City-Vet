@@ -83,7 +83,7 @@ class IncidentController extends Controller
             'incident_no' => 'RI-2026-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT),
             'incident_date' => now()->toDateString(),
             'incident_time' => now()->format('H:i'),
-            'reporter_name' => $data['reporter_name'] ?: 'Anonymous',
+            'reporter_name' => $data['reporter_name'] ?? 'Anonymous',
             'contact' => $data['contact'] ?? '',
             'purok' => $data['purok'] ?? '',
             'barangay' => $data['barangay'],

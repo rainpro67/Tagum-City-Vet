@@ -8,15 +8,59 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('role', 32)->default('head')->after('password');
-            $table->string('role_label', 64)->default('Head admin')->after('role');
-            $table->string('status', 24)->default('active')->after('role_label'); // active, pending, disabled
-            $table->json('permissions')->nullable()->after('status');
-            $table->timestamp('last_login_at')->nullable()->after('permissions');
-            $table->string('otp_code', 10)->nullable()->after('last_login_at');
-            $table->timestamp('otp_expires_at')->nullable()->after('otp_code');
+        $legacySchema = $this->usesLegacySchema();
+        $userColumns = [
+            'role' => ! Schema::hasColumn('users', 'role'),
+            'role_label' => ! Schema::hasColumn('users', 'role_label'),
+            'status' => ! Schema::hasColumn('users', 'status'),
+            'permissions' => ! Schema::hasColumn('users', 'permissions'),
+            'last_login_at' => ! Schema::hasColumn('users', 'last_login_at'),
+            'otp_code' => ! Schema::hasColumn('users', 'otp_code'),
+            'otp_expires_at' => ! Schema::hasColumn('users', 'otp_expires_at'),
+        ];
+
+        Schema::table('users', function (Blueprint $table) use ($userColumns) {
+            if ($userColumns['role']) {
+                $table->string('role', 32)->default('head')->after('password');
+            }
+            if ($userColumns['role_label']) {
+                $table->string('role_label', 64)->default('Head admin')->after('role');
+            }
+            if ($userColumns['status']) {
+                $table->string('status', 24)->default('active')->after('role_label');
+            }
+            if ($userColumns['permissions']) {
+                $table->json('permissions')->nullable()->after('status');
+            }
+            if ($userColumns['last_login_at']) {
+                $table->timestamp('last_login_at')->nullable()->after('permissions');
+            }
+            if ($userColumns['otp_code']) {
+                $table->string('otp_code', 10)->nullable()->after('last_login_at');
+            }
+            if ($userColumns['otp_expires_at']) {
+                $table->timestamp('otp_expires_at')->nullable()->after('otp_code');
+            }
         });
+
+        if ($legacySchema) {
+            if (! Schema::hasTable('audit_logs')) {
+                Schema::create('audit_logs', function (Blueprint $table) {
+                    $table->id();
+                    $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+                    $table->string('actor_name', 100);
+                    $table->string('actor_role', 64)->default('Head admin');
+                    $table->string('area', 64);
+                    $table->string('action', 120);
+                    $table->string('target', 160)->nullable();
+                    $table->text('details')->nullable();
+                    $table->timestamp('logged_at')->nullable();
+                    $table->timestamps();
+                });
+            }
+
+            return;
+        }
 
         Schema::create('clients', function (Blueprint $table) {
             $table->id();
@@ -215,6 +259,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if ($this->usesLegacySchema()) {
+            return;
+        }
+
         Schema::dropIfExists('audit_logs');
         Schema::dropIfExists('incidents');
         Schema::dropIfExists('stock_logs');
@@ -234,5 +282,11 @@ return new class extends Migration
                 'last_login_at', 'otp_code', 'otp_expires_at',
             ]);
         });
+    }
+
+    private function usesLegacySchema(): bool
+    {
+        return Schema::hasColumn('users', 'programs')
+            || Schema::hasColumn('users', 'custom_permissions');
     }
 };
