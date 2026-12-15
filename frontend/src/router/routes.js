@@ -19,7 +19,7 @@ const routes = [
       { path: 'stocks', name: 'stocks', component: () => import('@/pages/StocksPage.vue') },
       { path: 'clients', name: 'clients', component: () => import('@/pages/ClientsPage.vue') },
       { path: 'reports', name: 'reports', component: () => import('@/pages/ReportsPage.vue') },
-      { path: 'users', name: 'users', component: () => import('@/pages/UsersPage.vue') },
+      { path: 'user-management', alias: 'users', name: 'users', component: () => import('@/pages/UsersPage.vue') },
       { path: 'audit-log', name: 'audit-log', component: () => import('@/pages/AuditLogPage.vue') },
     ],
   },

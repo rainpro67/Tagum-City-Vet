@@ -16,6 +16,10 @@ class UserController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'view')) {
+            return $denied;
+        }
+
         $query = User::query();
 
         if ($q = trim($request->string('q')->toString())) {
@@ -54,6 +58,10 @@ class UserController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'inv')) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
@@ -61,6 +69,10 @@ class UserController extends Controller
             'password' => ['nullable', 'string', 'min:8'],
             'permissions' => ['nullable', 'array'],
         ]);
+
+        if ($data['role'] === 'head' && $request->user()?->role !== 'head') {
+            return response()->json(['message' => 'Only a head admin can create another head admin.'], 403);
+        }
 
         $role = $data['role'];
         $user = User::create([
@@ -83,6 +95,10 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'inv')) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email,' . $user->id],
@@ -103,10 +119,18 @@ class UserController extends Controller
      */
     public function updatePermissions(Request $request, User $user): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'role')) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'role' => ['required', 'in:head,vac,liv,cas,cus'],
             'permissions' => ['required', 'array'],
         ]);
+
+        if ($data['role'] === 'head' && $request->user()?->role !== 'head') {
+            return response()->json(['message' => 'Only a head admin can assign the head admin role.'], 403);
+        }
 
         $oldRole = $user->role_label;
         $user->update([
@@ -131,11 +155,23 @@ class UserController extends Controller
      */
     public function updateStatus(Request $request, User $user): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'off')) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'status' => ['required', 'in:active,disabled,pending'],
         ]);
 
+        if ($request->user()?->id === $user->id && $data['status'] === 'disabled') {
+            return response()->json(['message' => 'You cannot deactivate your own signed-in account.'], 422);
+        }
+
         $user->update(['status' => $data['status']]);
+        if ($data['status'] === 'disabled') {
+            $user->tokens()->delete();
+        }
+
         AuditLogger::record(
             $request->user(),
             'Settings',
@@ -148,10 +184,39 @@ class UserController extends Controller
     }
 
     /**
+     * Set a new password without exposing it in audit records or API responses.
+     */
+    public function resetPassword(Request $request, User $user): JsonResponse
+    {
+        if ($denied = $this->denyUnlessAllowed($request, 'off')) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user->update([
+            'password' => Hash::make($data['password']),
+            'otp_code' => null,
+            'otp_expires_at' => null,
+        ]);
+        $user->tokens()->delete();
+
+        AuditLogger::record($request->user(), 'Settings', 'Reset user password', $user->name, 'Password reset by administrator');
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * Delete a user account.
      */
     public function destroy(Request $request, User $user): JsonResponse
     {
+        if ($denied = $this->denyUnlessAllowed($request, 'off')) {
+            return $denied;
+        }
+
         if ($request->user()?->id === $user->id) {
             return response()->json(['message' => 'You cannot remove your own signed-in account.'], 422);
         }
@@ -161,5 +226,16 @@ class UserController extends Controller
         AuditLogger::record($request->user(), 'Settings', 'Removed user', $name, 'Account deleted');
 
         return response()->json(['ok' => true]);
+    }
+
+    private function denyUnlessAllowed(Request $request, string $action): ?JsonResponse
+    {
+        $actor = $request->user();
+
+        if (! $actor || ! $actor->hasPageActionPermission('us', $action)) {
+            return response()->json(['message' => 'You are not authorized to manage users.'], 403);
+        }
+
+        return null;
     }
 }

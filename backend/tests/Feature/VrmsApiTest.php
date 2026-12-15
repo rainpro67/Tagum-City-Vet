@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Database\Seeders\VrmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class VrmsApiTest extends TestCase
@@ -145,5 +146,54 @@ class VrmsApiTest extends TestCase
         $filtered = $this->getJson('/api/heatmap?barangay=Apokon', $headers)->assertOk();
         $incidentBarangays = collect($filtered->json('incidents'))->pluck('barangay')->unique()->all();
         $this->assertSame(['Apokon'], $incidentBarangays);
+    }
+
+    public function test_staff_without_user_management_permission_cannot_list_users(): void
+    {
+        $staff = User::where('email', 'maria.santos@tagumvet.gov.ph')->firstOrFail();
+        $staff->update([
+            'role' => 'vac',
+            'role_label' => User::ROLES['vac'],
+            'permissions' => User::defaultPermissionsForRole('vac'),
+        ]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/users')
+            ->assertForbidden();
+    }
+
+    public function test_head_admin_can_reset_password_and_reset_is_audited(): void
+    {
+        $admin = User::where('email', 'admin@yourcity.gov')->firstOrFail();
+        $target = User::where('email', 'maria.santos@tagumvet.gov.ph')->firstOrFail();
+        $target->createToken('existing-session');
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/users/{$target->id}/password", [
+                'password' => 'TemporaryPass123!',
+                'password_confirmation' => 'TemporaryPass123!',
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertTrue(Hash::check('TemporaryPass123!', $target->fresh()->password));
+        $this->assertCount(0, $target->fresh()->tokens);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'Reset user password',
+            'target' => $target->name,
+        ]);
+    }
+
+    public function test_deactivating_a_user_revokes_existing_tokens(): void
+    {
+        $admin = User::where('email', 'admin@yourcity.gov')->firstOrFail();
+        $target = User::where('email', 'maria.santos@tagumvet.gov.ph')->firstOrFail();
+        $target->createToken('existing-session');
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/users/{$target->id}/status", ['status' => 'disabled'])
+            ->assertOk();
+
+        $this->assertCount(0, $target->fresh()->tokens);
     }
 }
