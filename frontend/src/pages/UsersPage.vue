@@ -4,7 +4,7 @@
       <div>
         <div class="heading-mark"></div>
         <h1>User Management</h1>
-        <p>Manage admin and worker accounts and their access.</p>
+        <p>Invite people, then choose what each person can access.</p>
       </div>
       <button v-if="canInvite" type="button" class="add-user-button" @click="openInvite">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -17,17 +17,16 @@
     </div>
 
     <template v-else>
-      <div class="users-summary">
-        <strong>{{ userCounts.total }} users</strong>
-        <span>·</span><span>{{ userCounts.active }} active</span>
-        <span>·</span><span>{{ userCounts.pending }} pending</span>
-        <span>·</span><span>{{ userCounts.disabled }} disabled</span>
-      </div>
-
       <div v-if="error" class="page-error" role="alert">{{ error }}</div>
 
       <section class="user-content">
         <div class="toolbar">
+          <div class="users-summary">
+            <strong>{{ userCounts.total }} users</strong>
+            <span>·</span><span>{{ userCounts.active }} active</span>
+            <span>·</span><span>{{ userCounts.pending }} pending</span>
+            <span>·</span><span>{{ userCounts.disabled }} disabled</span>
+          </div>
           <label class="search-box">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
             <input v-model="filters.q" type="search" placeholder="Search name or email" aria-label="Search users by name or email">
@@ -87,6 +86,7 @@
                   </td>
                   <td class="email-cell">{{ user.email }}</td>
                   <td class="access-cell">
+                    <span v-if="user.status !== 'pending'" class="access-dot" :class="{ 'access-dot--disabled': user.status === 'disabled' }"></span>
                     <strong>{{ accessSummary(user).primary }}</strong>
                     <small>{{ accessSummary(user).secondary }}</small>
                   </td>
@@ -108,18 +108,18 @@
                       @click.stop
                     >
                       <q-menu anchor="bottom right" self="top right">
-                        <q-list dense style="min-width: 180px">
+                        <q-list dense class="user-actions-menu">
+                          <q-item v-if="canManageRoles" clickable v-close-popup @click="openPerms(user)">
+                            <q-item-section>Edit permissions</q-item-section>
+                          </q-item>
                           <q-item v-if="canInvite" clickable v-close-popup @click="openEdit(user)">
                             <q-item-section>Edit details</q-item-section>
                           </q-item>
-                          <q-item v-if="canManageRoles" clickable v-close-popup @click="openPerms(user)">
-                            <q-item-section>Manage access</q-item-section>
-                          </q-item>
-                          <q-item v-if="canDisable" clickable v-close-popup @click="openResetPassword(user)">
-                            <q-item-section>Reset password</q-item-section>
-                          </q-item>
                           <q-item v-if="canDisable" clickable v-close-popup @click="toggleStatus(user)">
-                            <q-item-section>{{ user.status === 'disabled' ? 'Activate account' : 'Deactivate account' }}</q-item-section>
+                            <q-item-section>{{ user.status === 'disabled' ? 'Enable account' : 'Disable account' }}</q-item-section>
+                          </q-item>
+                          <q-item v-if="canDisable" clickable v-close-popup @click="removeUser(user)">
+                            <q-item-section class="text-negative">Remove user</q-item-section>
                           </q-item>
                         </q-list>
                       </q-menu>
@@ -141,23 +141,76 @@
     </template>
 
     <q-dialog v-model="inviteOpen">
-      <q-card class="vrms-dialog-card">
+      <q-card class="vrms-dialog-card invite-card">
         <div class="vrms-dialog-head">
-          <div class="text-subtitle1 text-weight-bold">Add user</div>
+          <div>
+            <div class="text-subtitle1 text-weight-bold">Add user</div>
+            <div class="text-caption" style="opacity: 0.85">Choose what this person can access.</div>
+          </div>
           <q-btn flat round dense icon="close" color="white" v-close-popup />
         </div>
-        <q-form @submit.prevent="submitInvite">
-          <q-card-section class="q-gutter-y-sm">
+        <q-form class="invite-form" @submit.prevent="submitInvite">
+          <div class="invite-fields">
             <q-input v-model="inviteForm.name" outlined dense label="Full name *" :rules="[requiredRule]" />
             <q-input v-model="inviteForm.email" type="email" outlined dense label="Email *" :rules="[requiredRule]" />
-            <q-select v-model="inviteForm.role" outlined dense emit-value map-options label="Role *" :options="roleOptions" />
-            <q-input v-model="inviteForm.password" type="password" outlined dense label="Temporary password (optional)" autocomplete="new-password" />
-            <p class="dialog-note">The account will be created as pending and activated after its first successful sign-in.</p>
-          </q-card-section>
-          <q-card-actions align="right" class="q-pa-md">
-            <q-btn flat no-caps label="Cancel" v-close-popup />
-            <q-btn unelevated color="primary" no-caps type="submit" label="Add user" :loading="saving" />
-          </q-card-actions>
+          </div>
+          <p class="invite-help">Choose the pages and level of access for this account.</p>
+          <div class="invite-notice" role="note">
+            Email invitations are not configured. This creates a pending account; open Edit details and reset its password before sharing sign-in instructions.
+          </div>
+
+          <div class="invite-permissions">
+            <template v-for="page in PERMISSION_PAGES" :key="page.key">
+              <div v-if="page.key === 'au'" class="invite-section-label">
+                <q-icon name="settings" />
+                <span>SETTINGS</span>
+              </div>
+              <div class="invite-permission-row">
+                <div class="invite-page-label">
+                  <q-icon :name="page.icon" />
+                  <span>
+                    <strong>{{ page.label }}</strong>
+                    <small>{{ page.scoped ? 'Per program' : 'Whole system' }}</small>
+                  </span>
+                </div>
+                <select
+                  v-model="inviteAccess[page.key]"
+                  :aria-label="`${page.label} access`"
+                  @change="setInviteAccess(page.key, inviteAccess[page.key])"
+                >
+                  <option value="none">No access</option>
+                  <option value="view">View only</option>
+                  <option value="manage">Can edit &amp; manage</option>
+                </select>
+                <div v-if="page.scoped && inviteAccess[page.key] !== 'none'" class="invite-programs">
+                  <q-checkbox
+                    v-for="program in PROGRAM_OPTIONS"
+                    :key="program.value"
+                    dense
+                    :label="program.label"
+                    :model-value="invitePrograms[page.key].includes(program.value)"
+                    @update:model-value="toggleInviteProgram(page.key, program.value, $event)"
+                  />
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <footer class="invite-footer">
+            <span>{{ hasInviteAccess ? 'Pending account · no email will be sent' : 'Select at least one page' }}</span>
+            <div class="invite-footer-actions">
+              <q-btn flat no-caps label="Cancel" v-close-popup />
+              <q-btn
+                unelevated
+                color="primary"
+                no-caps
+                type="submit"
+                label="Add user"
+                :loading="saving"
+                :disable="!hasInviteAccess"
+              />
+            </div>
+          </footer>
         </q-form>
       </q-card>
     </q-dialog>
@@ -174,7 +227,14 @@
             <q-input v-model="editForm.email" type="email" outlined dense label="Email *" :rules="[requiredRule]" />
           </q-card-section>
           <q-card-actions align="between" class="q-pa-md">
-            <q-btn flat no-caps color="negative" label="Remove user" :disable="activeUser?.id === auth.user?.id" @click="removeUser" />
+            <q-btn
+              v-if="canDisable"
+              flat
+              no-caps
+              color="primary"
+              label="Reset password"
+              @click="openPasswordResetForActiveUser"
+            />
             <div class="row q-gutter-xs">
               <q-btn flat no-caps label="Cancel" v-close-popup />
               <q-btn unelevated color="primary" no-caps type="submit" label="Save" :loading="saving" />
@@ -194,11 +254,20 @@
           <q-btn flat round dense icon="close" color="white" v-close-popup />
         </div>
         <q-card-section class="permission-body">
-          <q-select v-model="permRole" outlined dense emit-value map-options label="Role preset" :options="roleOptions" />
-          <q-list bordered separator class="rounded-borders">
-            <q-item v-for="page in PERMISSION_PAGES" :key="page.key">
-              <q-item-section>
-                <q-item-label class="text-weight-bold">{{ page.label }}</q-item-label>
+          <q-select
+          v-model="permRole"
+          outlined
+          dense
+          emit-value
+          map-options
+          label="Role preset"
+          :options="roleOptions"
+          @update:model-value="applyRolePreset"
+          />
+          <q-list bordered separator class="rounded-borders permission-list">
+          <q-item v-for="page in PERMISSION_PAGES" :key="page.key" class="permission-row">
+            <q-item-section>
+              <q-item-label class="text-weight-bold">{{ page.label }}</q-item-label>
                 <div v-if="page.scoped" class="row q-gutter-xs q-mt-xs">
                   <q-checkbox
                     v-for="program in ['vac', 'liv', 'cas']"
@@ -307,9 +376,14 @@ const canInvite = computed(() => auth.can('us', 'inv'))
 const canManageRoles = computed(() => auth.can('us', 'role'))
 const canDisable = computed(() => auth.can('us', 'off'))
 const filters = reactive({ q: '', role: 'all', status: 'all' })
-const inviteForm = reactive({ name: '', email: '', role: 'vac', password: '' })
+const inviteForm = reactive({ name: '', email: '' })
 const editForm = reactive({ name: '', email: '' })
 const passwordForm = reactive({ password: '', password_confirmation: '' })
+const PROGRAM_OPTIONS = [
+  { label: 'VAC', value: 'vac' },
+  { label: 'LIV', value: 'liv' },
+  { label: 'CAS', value: 'cas' },
+]
 
 const roleOptions = [
   { label: 'Head admin', value: 'head' },
@@ -320,18 +394,22 @@ const roleOptions = [
 ]
 
 const PERMISSION_PAGES = [
-  { key: 'dash', label: 'Dashboard', scoped: true, actions: [] },
-  { key: 'map', label: 'Heat Map', scoped: false, actions: ['view', 'rep', 'print'] },
-  { key: 'inc', label: 'Incidents', scoped: false, actions: ['view', 'add', 'handle', 'ban', 'del', 'print'] },
-  { key: 'bk', label: 'Bookings', scoped: true, actions: ['view', 'act', 'new', 'done', 'verify', 'sched'] },
-  { key: 'ev', label: 'Events', scoped: true, actions: ['view', 'reg', 'verify', 'edit', 'ctl'] },
-  { key: 'st', label: 'Stocks', scoped: true, actions: ['view', 'adj', 'req', 'disp', 'exp'] },
-  { key: 'rec', label: 'Client Records', scoped: true, actions: ['view', 'add', 'edit', 'del', 'appr'] },
-  { key: 'rp', label: 'Reports', scoped: true, actions: ['view', 'exp', 'edit', 'del'] },
-  { key: 'au', label: 'Audit Log', scoped: false, actions: ['view', 'exp'] },
-  { key: 'us', label: 'User Management', scoped: false, actions: ['view', 'inv', 'role', 'off'] },
+  { key: 'dash', label: 'Dashboard', icon: 'grid_view', scoped: true, actions: [] },
+  { key: 'map', label: 'Heat Map', icon: 'local_fire_department', scoped: false, actions: ['view', 'rep', 'print'] },
+  { key: 'inc', label: 'Incidents', icon: 'warning_amber', scoped: false, actions: ['view', 'add', 'handle', 'ban', 'del', 'print'] },
+  { key: 'bk', label: 'Bookings', icon: 'event_available', scoped: true, actions: ['view', 'act', 'new', 'done', 'verify', 'sched'] },
+  { key: 'ev', label: 'Events', icon: 'calendar_month', scoped: true, actions: ['view', 'reg', 'verify', 'edit', 'ctl'] },
+  { key: 'st', label: 'Stocks', icon: 'inventory_2', scoped: true, actions: ['view', 'adj', 'req', 'disp', 'exp'] },
+  { key: 'rec', label: 'Client Records', icon: 'folder_open', scoped: true, actions: ['view', 'add', 'edit', 'del', 'appr'] },
+  { key: 'rp', label: 'Reports', icon: 'description', scoped: true, actions: ['view', 'exp', 'edit', 'del'] },
+  { key: 'au', label: 'Audit Log', icon: 'receipt_long', scoped: false, actions: ['view', 'exp'] },
+  { key: 'us', label: 'User Management', icon: 'group', scoped: false, actions: ['view', 'inv', 'role', 'off'] },
 ]
 
+const inviteAccess = reactive(Object.fromEntries(PERMISSION_PAGES.map(page => [page.key, 'none'])))
+const invitePrograms = reactive(Object.fromEntries(
+  PERMISSION_PAGES.filter(page => page.scoped).map(page => [page.key, []]),
+))
 const requiredRule = value => Boolean(value) || 'Required'
 
 const filteredUsers = computed(() => {
@@ -356,6 +434,10 @@ const activeFilterCount = computed(() => [
   filters.role !== 'all',
   filters.status !== 'all',
 ].filter(Boolean).length)
+const hasInviteAccess = computed(() => PERMISSION_PAGES.some((page) => {
+  const hasPageAccess = inviteAccess[page.key] !== 'none'
+  return hasPageAccess && (!page.scoped || invitePrograms[page.key].length > 0)
+}))
 
 const userOptions = computed(() => users.value.map(user => ({
   label: `${user.name} · ${user.email}`,
@@ -430,18 +512,32 @@ function clearFilters() {
 }
 
 function openInvite() {
-  Object.assign(inviteForm, { name: '', email: '', role: 'vac', password: '' })
+  Object.assign(inviteForm, { name: '', email: '' })
+  PERMISSION_PAGES.forEach((page) => {
+    inviteAccess[page.key] = 'none'
+    if (page.scoped) invitePrograms[page.key] = []
+  })
   inviteOpen.value = true
 }
 
 async function submitInvite() {
   saving.value = true
   try {
-    const payload = { ...inviteForm }
-    if (!payload.password) delete payload.password
+    const permissions = Object.fromEntries(PERMISSION_PAGES.map(page => [
+      page.key,
+      {
+        pr: page.scoped && inviteAccess[page.key] !== 'none' ? [...invitePrograms[page.key]] : [],
+        ac: inviteAccess[page.key] === 'manage'
+          ? [...page.actions]
+          : inviteAccess[page.key] === 'view' && page.actions.includes('view')
+            ? ['view']
+            : [],
+      },
+    ]))
+    const payload = { ...inviteForm, role: 'cus', permissions }
     await usersApi.create(payload)
     inviteOpen.value = false
-    ui.toast(`User added: ${inviteForm.email}`)
+    ui.toast(`Pending account added: ${inviteForm.email}. No invitation email was sent.`)
     await load()
   } catch (err) {
     ui.toast(err.response?.data?.message || 'Could not add user.', 'negative')
@@ -472,12 +568,13 @@ async function saveEdit() {
   }
 }
 
-async function removeUser() {
-  if (!activeUser.value || !window.confirm(`Remove ${activeUser.value.name}? This cannot be undone.`)) return
+async function removeUser(user = activeUser.value) {
+  if (!user || !window.confirm(`Remove ${user.name}? This cannot be undone.`)) return
   saving.value = true
   try {
-    await usersApi.remove(activeUser.value.id)
+    await usersApi.remove(user.id)
     editOpen.value = false
+    activeUser.value = null
     ui.toast('User removed.')
     await load()
   } catch (err) {
@@ -500,6 +597,67 @@ function openPerms(user) {
     }
   })
   permsOpen.value = true
+}
+
+function emptyPermissionDraft() {
+  return Object.fromEntries(PERMISSION_PAGES.map(page => [page.key, { pr: [], ac: [] }]))
+}
+
+function permissionsForRole(role) {
+  const draft = emptyPermissionDraft()
+  if (role === 'cus') {
+    draft.map.ac = ['view']
+    draft.inc.ac = ['view']
+    return draft
+  }
+  if (role === 'head') {
+    PERMISSION_PAGES.forEach((page) => {
+      draft[page.key] = {
+        pr: page.scoped ? PROGRAM_OPTIONS.map(program => program.value) : [],
+        ac: [...page.actions],
+      }
+    })
+    return draft
+  }
+  if (['vac', 'liv', 'cas'].includes(role)) {
+    const scopedActions = {
+      bk: ['view', 'act', 'new', 'done', 'verify'],
+      ev: ['view', 'reg', 'verify', 'edit'],
+      st: ['view', 'adj', 'req', 'exp'],
+      rec: ['view', 'add', 'edit', 'appr'],
+      rp: ['view', 'exp', 'edit'],
+    }
+    draft.dash.pr = [role]
+    PERMISSION_PAGES.forEach((page) => {
+      if (!page.scoped && ['map', 'inc'].includes(page.key)) {
+        draft[page.key].ac = page.key === 'map'
+          ? ['view', 'print']
+          : ['view', 'add', 'handle', 'print']
+      } else if (page.scoped && page.key !== 'dash') {
+        draft[page.key].pr = [role]
+        draft[page.key].ac = [...(scopedActions[page.key] || [])]
+      }
+    })
+  }
+  return draft
+}
+
+function applyRolePreset(role) {
+  permDraft.value = permissionsForRole(role)
+}
+
+function setInviteAccess(pageKey, level) {
+  const page = PERMISSION_PAGES.find(item => item.key === pageKey)
+  if (page?.scoped && level !== 'none' && invitePrograms[pageKey].length === 0) {
+    invitePrograms[pageKey] = PROGRAM_OPTIONS.map(program => program.value)
+  }
+  if (level === 'none' && page?.scoped) invitePrograms[pageKey] = []
+}
+
+function toggleInviteProgram(pageKey, program, checked) {
+  const current = invitePrograms[pageKey]
+  if (checked && !current.includes(program)) current.push(program)
+  if (!checked) invitePrograms[pageKey] = current.filter(item => item !== program)
 }
 
 function togglePermArray(pageKey, bucket, value, checked) {
@@ -545,6 +703,13 @@ function openResetPassword(user = null) {
   passwordForm.password = ''
   passwordForm.password_confirmation = ''
   resetOpen.value = true
+}
+
+function openPasswordResetForActiveUser() {
+  const user = activeUser.value
+  if (!user) return
+  editOpen.value = false
+  openResetPassword(user)
 }
 
 async function submitPasswordReset() {
@@ -901,15 +1066,243 @@ td {
   font-size: 12px;
 }
 
+.invite-card {
+  display: flex;
+  width: min(700px, 96vw) !important;
+  max-height: 92vh;
+  flex-direction: column;
+}
+
+.invite-card > .vrms-dialog-head {
+  flex: none;
+}
+
+.invite-form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.invite-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px 20px 4px;
+}
+
+.invite-help {
+  margin: 4px 20px 10px;
+  color: #64736a;
+  font-size: 11px;
+}
+
+.invite-notice {
+  margin: 0 20px 10px;
+  border: 1px solid #f0dfb8;
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: #fffaf0;
+  color: #755c25;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.invite-permissions {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 20px;
+  border: 1px solid #e4ebe6;
+  border-radius: 9px;
+}
+
+.invite-section-label {
+  display: flex;
+  height: 31px;
+  align-items: center;
+  gap: 7px;
+  border-top: 1px solid #e5ece7;
+  padding: 0 12px;
+  background: #f3f7f4;
+  color: #66766b;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.invite-permission-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(170px, 250px);
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 54px;
+  border-bottom: 1px solid #edf1ee;
+  padding: 7px 12px;
+}
+
+.invite-permission-row:last-child {
+  border-bottom: 0;
+}
+
+.invite-page-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: #52635a;
+}
+
+.invite-page-label > .q-icon {
+  color: #91a096;
+  font-size: 17px;
+}
+
+.invite-page-label span,
+.invite-page-label strong,
+.invite-page-label small {
+  display: block;
+}
+
+.invite-page-label strong {
+  color: #34463a;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.invite-page-label small {
+  margin-top: 2px;
+  color: #89958d;
+  font-size: 9px;
+}
+
+.invite-permission-row > select {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #dce5df;
+  border-radius: 7px;
+  padding: 0 9px;
+  background: #fff;
+  color: #405246;
+  font: inherit;
+  font-size: 10px;
+}
+
+.invite-programs {
+  display: flex;
+  grid-column: 2;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.invite-programs :deep(.q-checkbox) {
+  font-size: 10px;
+}
+
+.invite-footer {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 8px 20px 10px;
+  color: #718077;
+  font-size: 10px;
+}
+
+.invite-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .permission-card {
-  width: min(720px, 96vw);
+  display: flex;
+  width: min(624px, 96vw) !important;
+  max-height: 92vh;
+  flex-direction: column;
+}
+
+.permission-card > .vrms-dialog-head,
+.permission-card > .q-card__actions {
+  flex: none;
 }
 
 .permission-body {
   display: grid;
-  max-height: 70vh;
-  gap: 14px;
+  min-height: 0;
+  flex: 1;
+  gap: 12px;
   overflow-y: auto;
+}
+
+.permission-list {
+  flex: none;
+}
+
+.permission-list :deep(.q-item) {
+  min-height: 69px;
+  padding: 8px 14px;
+}
+
+.permission-list :deep(.q-item__label) {
+  margin-bottom: 4px;
+  color: #34463a;
+  font-size: 12px;
+}
+
+.permission-list :deep(.q-checkbox) {
+  min-height: 26px;
+  color: #435449;
+  font-size: 11px;
+}
+
+.permission-list :deep(.q-checkbox__inner--truthy) {
+  color: #176b3e;
+}
+
+.permission-card > .q-card__actions {
+  border-top: 1px solid #e8eee9;
+  padding: 10px 16px;
+  background: #fff;
+}
+
+@media (max-width: 700px) {
+  .users-summary {
+    flex-basis: 100%;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    width: auto;
+    flex: 1;
+  }
+
+  .invite-fields {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .invite-permission-row {
+    grid-template-columns: minmax(100px, 1fr) minmax(140px, 1.15fr);
+  }
+
+  .invite-programs {
+    grid-column: 1 / -1;
+  }
+
+  .invite-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.permission-body {
+  max-height: 68vh;
+  gap: 14px;
 }
 
 @media (max-width: 1100px) {
@@ -1064,9 +1457,10 @@ td {
 
 .users-summary {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 7px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
   color: #758179;
   font-size: 10px;
 }
@@ -1088,10 +1482,10 @@ td {
 }
 
 .search-box {
-  width: auto;
+  width: min(220px, 30vw);
   min-width: 0;
   height: 38px;
-  flex: 1;
+  flex: 0 1 220px;
   align-items: center;
   gap: 9px;
   border: 1px solid #d9e3dc;
@@ -1303,7 +1697,9 @@ td {
 }
 
 .access-cell {
+  position: relative;
   min-width: 185px;
+  padding-left: 27px !important;
 }
 
 .access-cell strong,
@@ -1315,6 +1711,20 @@ td {
   color: #3a4b40;
   font-size: 10px;
   font-weight: 600;
+}
+
+.access-dot {
+  position: absolute;
+  top: 17px;
+  left: 14px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #238a4b;
+}
+
+.access-dot--disabled {
+  background: #929e96;
 }
 
 .access-cell small {
@@ -1363,6 +1773,25 @@ td {
 
 .manage-button :deep(.q-btn__content) {
   gap: 3px;
+}
+
+.user-actions-menu {
+  min-width: 210px;
+}
+
+.user-actions-menu :deep(.q-item) {
+  min-height: 36px;
+  padding: 7px 14px;
+  color: #26352b;
+  font-size: 13px;
+}
+
+.user-actions-menu :deep(.q-item:hover) {
+  background: #f3f7f4;
+}
+
+.user-actions-menu :deep(.q-item .text-negative) {
+  color: #d33b34 !important;
 }
 
 .manage-placeholder {

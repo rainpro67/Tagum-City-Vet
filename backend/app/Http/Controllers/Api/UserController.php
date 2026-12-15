@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
@@ -78,14 +79,14 @@ class UserController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
-            'password' => Hash::make($data['password'] ?? 'Admin@12345'),
+            'password' => Hash::make($data['password'] ?? Str::random(48)),
             'role' => $role,
             'role_label' => User::ROLES[$role],
             'status' => 'pending',
             'permissions' => $data['permissions'] ?? User::defaultPermissionsForRole($role),
         ]);
 
-        AuditLogger::record($request->user(), 'Settings', 'Invited user', $user->name, $user->role_label . ' · invite sent');
+        AuditLogger::record($request->user(), 'Settings', 'Added pending user', $user->name, 'Pending account created; invitation email not sent');
 
         return response()->json(['data' => $user], 201);
     }
