@@ -1,31 +1,37 @@
 import axios from 'axios'
+import { clearSession, getSession } from '@/auth/session'
+import { API_URL } from '@/config/env'
 
-const baseURL = import.meta.env.VITE_API_URL || '/api/v1'
-
-export const api = axios.create({
-  baseURL,
+const api = axios.create({
+  baseURL: API_URL,
   headers: {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
+    'Content-Type': 'application/json'
+  }
 })
 
-export function setAuthToken(token) {
-  if (token) {
-    api.defaults.headers.common.Authorization = `Bearer ${token}`
-  } else {
-    delete api.defaults.headers.common.Authorization
+api.interceptors.request.use(config => {
+  const session = getSession()
+  if (session?.token) {
+    config.headers.Authorization = `Bearer ${session.token}`
   }
-}
+  return config
+})
 
-export function attachUnauthorizedInterceptor(onUnauthorized) {
-  api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-      if (error.response?.status === 401 && !error.config?.url?.includes('/auth/')) {
-        onUnauthorized()
+api.interceptors.response.use(
+  response => response,
+  error => {
+    if (error?.response?.status === 401) {
+      clearSession()
+      if (
+        typeof window !== 'undefined' &&
+        !window.location.hash.includes('/login')
+      ) {
+        window.location.hash = '#/login?expired=1'
       }
-      return Promise.reject(error)
-    },
-  )
-}
+    }
+    return Promise.reject(error)
+  }
+)
+
+export default api

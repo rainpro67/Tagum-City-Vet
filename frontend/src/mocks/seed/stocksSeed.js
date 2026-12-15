@@ -1,0 +1,413 @@
+/**
+ * Unified Stocks Seed Data
+ * Merges dash.html stock lots (categories, restock levels, weekly usage) with
+ * stocks.html batch usage/injection logs.
+ */
+
+const REF_TODAY = new Date('2026-12-10T00:00:00')
+
+function addDaysIso(days) {
+  const d = new Date(REF_TODAY)
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+export function createStocksSeed() {
+  return [
+    {
+      id: 'STK-001',
+      name: 'Anti-rabies vaccine',
+      category: 'vaccination',
+      kind: 'Injection log',
+      batchNo: 'RB-2026-0801',
+      lotNo: 'LOT-RB-0801',
+      quantity: 300,
+      unit: 'vials',
+      restockLevel: 100,
+      dosesPerVial: 10,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(320),
+      weeklyUsage: 32
+    },
+    {
+      id: 'STK-002',
+      name: 'Anti-rabies vaccine',
+      category: 'vaccination',
+      kind: 'Injection log',
+      batchNo: 'RB-2026-0208',
+      lotNo: 'LOT-RB-0208',
+      quantity: 24,
+      unit: 'vials',
+      restockLevel: 40,
+      dosesPerVial: 10,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(10),
+      weeklyUsage: 26
+    },
+    {
+      id: 'STK-003',
+      name: 'Anti-rabies vaccine',
+      category: 'vaccination',
+      kind: 'Injection log',
+      batchNo: 'RB-2026-0412',
+      lotNo: 'LOT-RB-0412',
+      quantity: 150,
+      unit: 'vials',
+      restockLevel: 60,
+      dosesPerVial: 10,
+      source: 'DA-RFO XI Allocation',
+      expiryDate: addDaysIso(210),
+      weeklyUsage: 21
+    },
+    {
+      id: 'STK-004',
+      name: 'Distemper vaccine',
+      category: 'vaccination',
+      kind: 'Injection log',
+      batchNo: 'DV-2026-0319',
+      lotNo: 'LOT-DV-0319',
+      quantity: 85,
+      unit: 'vials',
+      restockLevel: 50,
+      dosesPerVial: 1,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(260),
+      weeklyUsage: 18
+    },
+    {
+      id: 'STK-005',
+      name: 'Syringe 1 ml',
+      category: 'vaccination',
+      kind: 'Usage log',
+      batchNo: 'SY-2026-0101',
+      lotNo: 'LOT-SY-0101',
+      quantity: 260,
+      unit: 'pcs',
+      restockLevel: 100,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(700),
+      weeklyUsage: 30
+    },
+    {
+      id: 'STK-006',
+      name: 'Syringe 3 ml',
+      category: 'vaccination',
+      kind: 'Usage log',
+      batchNo: 'SY-2026-0105',
+      lotNo: 'LOT-SY-0105',
+      quantity: 50,
+      unit: 'pcs',
+      restockLevel: 100,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(700),
+      weeklyUsage: 34
+    },
+    {
+      id: 'STK-007',
+      name: 'Ketamine',
+      category: 'castration',
+      kind: 'Injection log',
+      batchNo: 'AN-2026-0310',
+      lotNo: 'LOT-AN-0310',
+      quantity: 50,
+      unit: 'ml',
+      restockLevel: 60,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(150),
+      weeklyUsage: 24
+    },
+    {
+      id: 'STK-008',
+      name: 'Xylazine',
+      category: 'castration',
+      kind: 'Injection log',
+      batchNo: 'AN-2026-0322',
+      lotNo: 'LOT-AN-0322',
+      quantity: 80,
+      unit: 'vials',
+      restockLevel: 30,
+      dosesPerVial: 10,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(200),
+      weeklyUsage: 19
+    },
+    {
+      id: 'STK-009',
+      name: 'Lidocaine',
+      category: 'castration',
+      kind: 'Injection log',
+      batchNo: 'AN-2026-0401',
+      lotNo: 'LOT-AN-0401',
+      quantity: 120,
+      unit: 'vials',
+      restockLevel: 40,
+      dosesPerVial: 10,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(240),
+      weeklyUsage: 15
+    },
+    {
+      id: 'STK-010',
+      name: 'Tiletamine-zolazepam',
+      category: 'castration',
+      kind: 'Injection log',
+      batchNo: 'AN-2026-0415',
+      lotNo: 'LOT-AN-0415',
+      quantity: 40,
+      unit: 'vials',
+      restockLevel: 20,
+      dosesPerVial: 5,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(280),
+      weeklyUsage: 10
+    },
+    {
+      id: 'STK-011',
+      name: 'Vitamin D',
+      category: 'livestock',
+      kind: 'Usage log',
+      batchNo: 'VD-2026-0124',
+      lotNo: 'LOT-VD-0124',
+      quantity: 50,
+      unit: 'capsules',
+      restockLevel: 80,
+      dosesPerVial: null,
+      source: 'DA-RFO XI Allocation',
+      expiryDate: addDaysIso(180),
+      weeklyUsage: 23
+    },
+    {
+      id: 'STK-012',
+      name: 'Vitamin B-complex',
+      category: 'livestock',
+      kind: 'Usage log',
+      batchNo: 'VB-2026-0130',
+      lotNo: 'LOT-VB-0130',
+      quantity: 210,
+      unit: 'capsules',
+      restockLevel: 80,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(300),
+      weeklyUsage: 20
+    },
+    {
+      id: 'STK-013',
+      name: 'Vitamin C',
+      category: 'livestock',
+      kind: 'Usage log',
+      batchNo: 'VC-2026-0205',
+      lotNo: 'LOT-VC-0205',
+      quantity: 180,
+      unit: 'capsules',
+      restockLevel: 80,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(260),
+      weeklyUsage: 17
+    },
+    {
+      id: 'STK-014',
+      name: 'Ivermectin',
+      category: 'livestock',
+      kind: 'Injection log',
+      batchNo: 'IV-2026-0220',
+      lotNo: 'LOT-IV-0220',
+      quantity: 90,
+      unit: 'bottles',
+      restockLevel: 30,
+      dosesPerVial: null,
+      source: 'DA-RFO XI Allocation',
+      expiryDate: addDaysIso(400),
+      weeklyUsage: 14
+    },
+    {
+      id: 'STK-015',
+      name: 'Surgical gloves',
+      category: 'others',
+      kind: 'Usage log',
+      batchNo: 'GL-2026-0301',
+      lotNo: 'LOT-GL-0301',
+      quantity: 500,
+      unit: 'pairs',
+      restockLevel: 200,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(900),
+      weeklyUsage: 28
+    },
+    {
+      id: 'STK-016',
+      name: 'Suture thread',
+      category: 'others',
+      kind: 'Usage log',
+      batchNo: 'ST-2026-0211',
+      lotNo: 'LOT-ST-0211',
+      quantity: 90,
+      unit: 'packs',
+      restockLevel: 40,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(600),
+      weeklyUsage: 13
+    },
+    {
+      id: 'STK-017',
+      name: 'Antiseptic solution',
+      category: 'others',
+      kind: 'Usage log',
+      batchNo: 'AS-2026-0318',
+      lotNo: 'LOT-AS-0318',
+      quantity: 36,
+      unit: 'bottles',
+      restockLevel: 20,
+      dosesPerVial: null,
+      source: 'LGU Purchase',
+      expiryDate: addDaysIso(25),
+      weeklyUsage: 9
+    },
+    {
+      id: 'STK-018',
+      name: 'Dewormer bolus (expired batch)',
+      category: 'livestock',
+      kind: 'Usage log',
+      batchNo: 'DW-2025-1102',
+      lotNo: 'LOT-DW-1102',
+      quantity: 12,
+      unit: 'packs',
+      restockLevel: 20,
+      dosesPerVial: null,
+      source: 'DA-RFO XI Allocation',
+      expiryDate: addDaysIso(-5),
+      weeklyUsage: 0
+    }
+  ]
+}
+
+export function createStockLogsSeed() {
+  return [
+    {
+      id: 'SL-01',
+      stockId: 'STK-002',
+      date: '2026-12-09',
+      time: '9:14 AM',
+      pet: 'Bantay',
+      species: 'Dog',
+      owner: 'Juan Dela Cruz',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'Dr. Reyes'
+    },
+    {
+      id: 'SL-02',
+      stockId: 'STK-002',
+      date: '2026-12-09',
+      time: '9:40 AM',
+      pet: 'Mingming',
+      species: 'Cat',
+      owner: 'Juan Dela Cruz',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'Dr. Reyes'
+    },
+    {
+      id: 'SL-03',
+      stockId: 'STK-002',
+      date: '2026-12-09',
+      time: '10:25 AM',
+      pet: 'Brownie',
+      species: 'Dog',
+      owner: 'Maria Santos',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'N. Cabrera'
+    },
+    {
+      id: 'SL-04',
+      stockId: 'STK-002',
+      date: '2026-12-08',
+      time: '8:50 AM',
+      pet: 'Misty',
+      species: 'Cat',
+      owner: 'Angelica Reyes',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'Dr. Reyes'
+    },
+    {
+      id: 'SL-05',
+      stockId: 'STK-002',
+      date: '2026-12-08',
+      time: '10:12 AM',
+      pet: 'Hunter',
+      species: 'Dog',
+      owner: 'Liza Fernandez',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'N. Cabrera'
+    },
+    {
+      id: 'SL-06',
+      stockId: 'STK-002',
+      date: '2026-12-07',
+      time: '1:30 PM',
+      pet: 'Max',
+      species: 'Dog',
+      owner: 'Grace Tan',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0208',
+      givenBy: 'N. Cabrera'
+    },
+    {
+      id: 'SL-07',
+      stockId: 'STK-001',
+      date: '2026-12-09',
+      time: '2:10 PM',
+      pet: 'Coco',
+      species: 'Dog',
+      owner: 'Carlos Mendoza',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0801',
+      givenBy: 'Dr. Reyes'
+    },
+    {
+      id: 'SL-08',
+      stockId: 'STK-001',
+      date: '2026-12-08',
+      time: '3:15 PM',
+      pet: 'Luna',
+      species: 'Cat',
+      owner: 'Jocelyn Bautista',
+      dose: '1 mL',
+      batchNo: 'RB-2026-0801',
+      givenBy: 'N. Cabrera'
+    },
+    {
+      id: 'SL-09',
+      stockId: 'STK-007',
+      date: '2026-12-09',
+      time: '10:00 AM',
+      pet: 'Bruno',
+      species: 'Dog',
+      owner: 'Ramon Dela Pena',
+      dose: '0.5 mL',
+      batchNo: 'AN-2026-0310',
+      givenBy: 'Dr. Reyes'
+    },
+    {
+      id: 'SL-10',
+      stockId: 'STK-014',
+      date: '2026-12-08',
+      time: '1:45 PM',
+      pet: 'KB-2026-001',
+      species: 'Cattle',
+      owner: 'Juan Dela Cruz',
+      dose: '5 mL',
+      batchNo: 'IV-2026-0220',
+      givenBy: 'M. Dela Cruz'
+    }
+  ]
+}

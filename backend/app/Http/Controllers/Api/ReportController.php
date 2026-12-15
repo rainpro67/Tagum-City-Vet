@@ -3,139 +3,221 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ServiceRecord;
-use App\Services\AuditLogger;
+use App\Models\AnimalService;
+use App\Models\Booking;
+use App\Models\ClientRecord;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    /**
-     * List service records for the Vaccination, Livestock, and Castration report tabs with multi-field filtering.
-     */
-    public function index(Request $request): JsonResponse
+    private const TYPES = ['vaccination', 'castration', 'livestock'];
+
+    public function index(Request $request, string $type): JsonResponse
     {
-        $query = ServiceRecord::with([
-            'client:id,client_code,name,sex,contact,barangay,address,birthday',
-            'animal:id,animal_code,name,species,breed,sex,age_label,color,head_count',
-            'event:id,event_code,title,medicine_lot_no,medicine_source,medicine_expiry,reason',
+        abort_unless(in_array($type, self::TYPES, true), 404, 'Unknown report type.');
+
+        $toRules = ['sometimes', 'date_format:Y-m-d'];
+        if ($request->filled('from')) {
+            $toRules[] = 'after_or_equal:from';
+        }
+
+        $validated = $request->validate([
+            'q' => ['sometimes', 'string', 'max:200'],
+            'barangay' => ['sometimes', 'string', 'max:100'],
+            'from' => ['sometimes', 'date_format:Y-m-d'],
+            'to' => $toRules,
+            'event' => ['sometimes', 'string', 'max:200'],
+            'staff' => ['sometimes', 'string', 'max:200'],
+            'lotNo' => ['sometimes', 'string', 'max:100'],
         ]);
 
-        if ($program = $request->string('program')->toString()) {
-            if (in_array($program, ['v', 'l', 'c'], true)) {
-                $query->where('program', $program);
+        $bookings = Booking::query()
+            ->whereNotNull('animals')
+            ->get()
+            ->filter(fn (Booking $booking): bool => $this->reportTypeFor($booking) === $type);
+
+        $clientIds = $bookings->pluck('client_id')->filter()->unique()->values();
+        $clients = ClientRecord::query()->whereIn('id', $clientIds)->get()->keyBy('id');
+        $rows = $bookings->flatMap(function (Booking $booking) use ($clients): array {
+            $client = $clients->get($booking->client_id);
+
+            return collect($booking->animals ?? [])
+                ->filter(fn (array $animal): bool => strtolower((string) ($animal['status'] ?? '')) === 'completed')
+                ->map(fn (array $animal): array => $this->reportRow($booking, $animal, $client))
+                ->all();
+        });
+        $eventRows = AnimalService::query()
+            ->with(['animal.client', 'event', 'registration.client'])
+            ->whereNotNull('event_id')
+            ->get()
+            ->filter(fn (AnimalService $service): bool => $this->reportTypeForEvent($service) === $type)
+            ->map(fn (AnimalService $service): array => $this->eventReportRow($service));
+        $rows = $rows->concat($eventRows);
+
+        $query = strtolower(trim($validated['q'] ?? ''));
+        $rows = $rows->filter(function (array $row) use ($validated, $query): bool {
+            if (isset($validated['barangay']) && $row['barangay'] !== $validated['barangay']) {
+                return false;
             }
-        }
-
-        if ($from = $request->string('from')->toString()) {
-            $query->whereDate('service_date', '>=', $from);
-        }
-
-        if ($to = $request->string('to')->toString()) {
-            $query->whereDate('service_date', '<=', $to);
-        }
-
-        if ($brgy = $request->string('barangay')->toString()) {
-            if ($brgy !== 'all') {
-                $query->whereHas('client', fn ($c) => $c->where('barangay', $brgy));
+            if (isset($validated['from']) && $row['date'] < $validated['from']) {
+                return false;
             }
-        }
-
-        if ($species = $request->string('species')->toString()) {
-            if ($species !== 'all') {
-                $query->whereHas('animal', fn ($a) => $a->where('species', 'like', "%{$species}%"));
+            if (isset($validated['to']) && $row['date'] > $validated['to']) {
+                return false;
             }
-        }
+            if (isset($validated['event']) && stripos($row['event'] ?? '', $validated['event']) === false) {
+                return false;
+            }
+            if (isset($validated['staff']) && stripos($row['staff'] ?? $row['vaccinator'] ?? '', $validated['staff']) === false) {
+                return false;
+            }
+            if (isset($validated['lotNo']) && stripos($row['lotNo'] ?? '', $validated['lotNo']) === false) {
+                return false;
+            }
+            if ($query !== '') {
+                $searchable = strtolower(implode(' ', array_filter([
+                    $row['client'] ?? '',
+                    $row['barangay'] ?? '',
+                    $row['purok'] ?? '',
+                    $row['event'] ?? '',
+                    $row['lotNo'] ?? '',
+                    $row['drugs'] ?? '',
+                    $row['pet']['name'] ?? '',
+                    $row['pet']['breed'] ?? '',
+                    $row['pet']['species'] ?? '',
+                    $row['remarks'] ?? '',
+                ])));
 
-        if ($staff = trim($request->string('staff')->toString())) {
-            $query->where(function ($sub) use ($staff) {
-                $sub->where('handled_by', 'like', "%{$staff}%")
-                    ->orWhere('technician', 'like', "%{$staff}%");
-            });
-        }
+                if (! str_contains($searchable, $query)) {
+                    return false;
+                }
+            }
 
-        if ($lot = trim($request->string('lot')->toString())) {
-            $query->where('batch_lot_no', 'like', "%{$lot}%");
-        }
+            return true;
+        })->sortByDesc('date')->values();
 
-        if ($q = trim($request->string('q')->toString())) {
-            $like = "%{$q}%";
-            $query->where(function ($sub) use ($like) {
-                $sub->where('vaccine_or_drug', 'like', $like)
-                    ->orWhere('batch_lot_no', 'like', $like)
-                    ->orWhere('remarks', 'like', $like)
-                    ->orWhereHas('client', fn ($c) => $c->where('name', 'like', $like)->orWhere('barangay', 'like', $like))
-                    ->orWhereHas('animal', fn ($a) => $a->where('name', 'like', $like)->orWhere('species', 'like', $like));
-            });
-        }
+        return response()->json(['data' => $rows]);
+    }
 
-        return response()->json([
-            'data' => $query->orderByDesc('service_date')->orderByDesc('id')->get(),
-        ]);
+    private function reportTypeFor(Booking $booking): ?string
+    {
+        return match (strtolower(trim($booking->service))) {
+            'vaccination' => 'vaccination',
+            'castration' => 'castration',
+            'deworming', 'livestock health' => 'livestock',
+            default => null,
+        };
+    }
+
+    private function reportTypeForEvent(AnimalService $service): ?string
+    {
+        return match ($service->event?->type) {
+            'Vaccination' => 'vaccination',
+            'Castration' => 'castration',
+            'Deworming' => 'livestock',
+            default => null,
+        };
     }
 
     /**
-     * Create a new service report entry directly from the Reports page.
+     * @return array<string, mixed>
      */
-    public function store(Request $request): JsonResponse
+    private function eventReportRow(AnimalService $service): array
     {
-        $data = $request->validate([
-            'program' => ['required', 'in:v,l,c'],
-            'client_id' => ['required', 'exists:clients,id'],
-            'animal_id' => ['nullable', 'exists:animals,id'],
-            'event_id' => ['nullable', 'exists:events,id'],
-            'service_date' => ['required', 'date'],
-            'treatment_type' => ['nullable', 'string', 'max:80'],
-            'vaccine_or_drug' => ['nullable', 'string', 'max:120'],
-            'batch_lot_no' => ['nullable', 'string', 'max:64'],
-            'next_due_date' => ['nullable', 'date'],
-            'handled_by' => ['nullable', 'string', 'max:100'],
-            'technician' => ['nullable', 'string', 'max:100'],
-            'remarks' => ['nullable', 'string', 'max:160'],
-            'head_counts' => ['nullable', 'array'],
-        ]);
+        $animal = $service->animal;
+        $client = $service->registration?->client ?? $animal?->client;
+        $birthDate = $animal?->birth_date;
+        $age = '';
+        if ($birthDate !== null) {
+            $months = max(1, (int) $birthDate->diffInMonths($service->date_given));
+            $age = $months < 12
+                ? $months.' mos'
+                : (int) floor($months / 12).($months < 24 ? ' yr' : ' yrs');
+        }
 
-        $record = ServiceRecord::create([
-            ...$data,
-            'remarks' => $data['remarks'] ?? 'Done',
-        ]);
+        $row = [
+            'id' => sprintf('RPT-EV-%s-%s', $service->event_id, $service->animal_id),
+            'sourceEventId' => $service->event_id,
+            'sourceAnimalId' => $service->animal_id,
+            'date' => $service->date_given?->format('Y-m-d'),
+            'clientId' => $client?->id,
+            'client' => $client?->name ?? 'Unknown client',
+            'sex' => $client?->gender ?? '',
+            'contact' => $client?->contact ?? '',
+            'purok' => $client?->purok ?? '',
+            'barangay' => $client?->barangay ?? '',
+            'pet' => [
+                'name' => $animal?->name ?? 'Animal',
+                'species' => $animal?->type ?? '',
+                'breed' => $animal?->breed ?? '',
+                'sex' => $animal?->sex ?? '',
+                'age' => $age,
+            ],
+            'event' => $service->event?->name ?? '',
+            'source' => 'Field event',
+            'lotNo' => $service->batch_no,
+            'expiryDate' => '',
+            'vaccinator' => $service->given_by,
+            'technician' => '',
+            'reason' => '',
+            'staff' => $service->given_by,
+            'remarks' => $service->service_name,
+            'drugs' => $service->service_name,
+            'counts' => [],
+        ];
 
-        AuditLogger::record($request->user(), 'Reports', 'Added report entry', strtoupper($data['program']) . ' · #' . $record->id, $record->treatment_type ?: 'Service recorded');
+        if ($this->reportTypeForEvent($service) === 'livestock') {
+            $species = $animal?->type ?: 'Other';
+            $row['counts'] = [$species => 1];
+        }
 
-        return response()->json(['data' => $record->load(['client', 'animal', 'event'])], 201);
+        return $row;
     }
 
     /**
-     * Update an existing report entry.
+     * @param  array<string, mixed>  $animal
+     * @return array<string, mixed>
      */
-    public function update(Request $request, ServiceRecord $report): JsonResponse
+    private function reportRow(Booking $booking, array $animal, ?ClientRecord $client): array
     {
-        $data = $request->validate([
-            'service_date' => ['sometimes', 'date'],
-            'treatment_type' => ['nullable', 'string', 'max:80'],
-            'vaccine_or_drug' => ['nullable', 'string', 'max:120'],
-            'batch_lot_no' => ['nullable', 'string', 'max:64'],
-            'next_due_date' => ['nullable', 'date'],
-            'handled_by' => ['nullable', 'string', 'max:100'],
-            'technician' => ['nullable', 'string', 'max:100'],
-            'remarks' => ['nullable', 'string', 'max:160'],
-        ]);
+        $pet = [
+            'name' => $animal['name'] ?? $animal['species'] ?? 'Animal',
+            'species' => $animal['species'] ?? '',
+            'breed' => $animal['breed'] ?? '',
+            'sex' => $animal['sex'] ?? '',
+            'age' => $animal['age'] ?? '',
+        ];
+        $row = [
+            'id' => sprintf('RPT-%s-%s-%s', strtoupper(substr($this->reportTypeFor($booking) ?? 'other', 0, 3)), $booking->id, $animal['id'] ?? 'animal'),
+            'sourceBookingId' => $booking->id,
+            'sourceAnimalId' => $animal['id'] ?? '',
+            'date' => $booking->booking_date->toDateString(),
+            'clientId' => $booking->client_id,
+            'client' => $booking->client_name,
+            'sex' => $client?->gender ?? '',
+            'contact' => $booking->contact ?? '',
+            'purok' => '',
+            'barangay' => $client?->barangay ?? '',
+            'pet' => $pet,
+            'event' => $booking->service,
+            'source' => 'Client booking',
+            'lotNo' => $booking->lot_no ?? '',
+            'expiryDate' => '',
+            'vaccinator' => $animal['completedBy'] ?? 'Veterinary Office',
+            'technician' => '',
+            'reason' => '',
+            'staff' => $animal['completedBy'] ?? 'Veterinary Office',
+            'remarks' => $booking->service,
+            'drugs' => $booking->service,
+            'counts' => [],
+        ];
 
-        $report->update($data);
-        AuditLogger::record($request->user(), 'Reports', 'Updated report entry', '#' . $report->id, 'Entry updated');
+        if ($this->reportTypeFor($booking) === 'livestock') {
+            $species = $pet['species'] ?: 'Other';
+            $row['counts'] = [$species => (int) ($animal['headCount'] ?? 1)];
+        }
 
-        return response()->json(['data' => $report->fresh(['client', 'animal', 'event'])]);
-    }
-
-    /**
-     * Delete a report entry.
-     */
-    public function destroy(Request $request, ServiceRecord $report): JsonResponse
-    {
-        $id = $report->id;
-        $report->delete();
-        AuditLogger::record($request->user(), 'Reports', 'Deleted report entry', '#' . $id, 'Entry removed');
-
-        return response()->json(['ok' => true]);
+        return $row;
     }
 }

@@ -1,12 +1,17 @@
-// Tagum City Veterinary Office VRMS Palette
-$primary   : #0f5a2c;
-$secondary : #1f7a3d;
-$accent    : #8b5cf6;
+// Quasar Sass (& SCSS) Variables
+// VRMS – Tagum City Veterinary Office Design Tokens
 
-$dark      : #10281c;
-$dark-page : #0d1f16;
+$primary: #136c3a;
+$secondary: #0e5230;
+$accent: #7c3aed;
 
-$positive  : #16883f;
-$negative  : #c62828;
-$info      : #3b9cf0;
-$warning   : #e8892b;
+$dark: #10281c;
+$dark-page: #0c1b13;
+
+$positive: #1f8a43;
+$negative: #c62828;
+$info: #2f9bff;
+$warning: #e08a1e;
+
+$typography-font-family:
+  'Poppins', 'Figtree', system-ui, -apple-system, sans-serif;
