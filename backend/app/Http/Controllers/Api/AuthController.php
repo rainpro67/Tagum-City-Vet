@@ -3,172 +3,206 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\LoginOtpMail;
 use App\Models\User;
-use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    /**
-     * Step 1: Verify credentials and issue a 6-digit OTP challenge.
-     */
+    private const OTP_EXPIRY_SECONDS = 300;
+
+    private const OTP_RESEND_SECONDS = 30;
+
+    private const OTP_MAX_ATTEMPTS = 5;
+
     public function login(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
 
-        $user = User::whereRaw('LOWER(email) = ?', [strtolower($data['email'])])->first();
+        $email = mb_strtolower(trim($validated['email']));
+        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
-            AuditLogger::record(
-                null,
-                'Dashboard',
-                'Failed sign-in',
-                'Office Portal',
-                'Rejected sign-in attempt.'
-            );
-
-            return response()->json(['ok' => false, 'error' => 'invalid_credentials', 'message' => 'Incorrect email or password.'], 401);
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['Invalid email address or password.'],
+            ])->status(401);
         }
 
-        if ($user->status === 'disabled') {
-            AuditLogger::record(
-                null,
-                'Dashboard',
-                'Failed sign-in',
-                'Office Portal',
-                'Rejected sign-in attempt for a disabled account.'
-            );
-
-            return response()->json(['ok' => false, 'error' => 'disabled', 'message' => 'Your account has been disabled. Contact your administrator.'], 403);
+        if (strtolower($user->status) !== 'active') {
+            return response()->json([
+                'message' => 'This account is disabled. Please contact your Head admin.',
+            ], 403);
         }
 
-        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes(5),
-        ]);
-
-        $payload = [
-            'ok' => true,
-            'email' => $user->email,
-            'expires_in' => 300,
-        ];
-
-        // Expose OTP in local/dev environments so the team can test without configuring SMTP.
-        if (app()->environment('local', 'testing')) {
-            $payload['demo_otp'] = $otp;
-        }
-
-        return response()->json($payload);
-    }
-
-    /**
-     * Step 2: Verify the 6-digit OTP and issue a Sanctum bearer token.
-     */
-    public function verifyOtp(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'email' => ['required', 'email'],
-            'code' => ['required', 'string', 'size:6'],
-        ]);
-
-        $user = User::whereRaw('LOWER(email) = ?', [strtolower($data['email'])])->first();
-
-        if (! $user || ! $user->otp_code) {
-            return response()->json(['ok' => false, 'error' => 'invalid_code', 'message' => 'That code isn’t right. Try again.'], 422);
-        }
-
-        if ($user->otp_expires_at && $user->otp_expires_at->isPast()) {
-            return response()->json(['ok' => false, 'error' => 'expired', 'message' => 'This code has expired. Request a new one.'], 422);
-        }
-
-        if ($user->otp_code !== $data['code']) {
-            return response()->json(['ok' => false, 'error' => 'invalid_code', 'message' => 'That code isn’t right. Try again.'], 422);
-        }
-
-        $user->update([
-            'otp_code' => null,
-            'otp_expires_at' => null,
-            'status' => $user->status === 'pending' ? 'active' : $user->status,
-            'last_login_at' => now(),
-        ]);
-
-        $token = $user->createToken('vrms-portal')->plainTextToken;
-        AuditLogger::record($user, 'Dashboard', 'Signed in', 'Office Portal', 'Signed in successfully');
+        $this->sendOtp($email);
 
         return response()->json([
-            'ok' => true,
-            'token' => $token,
-            'user' => $this->serializeUser($user),
+            'email' => $user->email,
+            'expiresInSeconds' => self::OTP_EXPIRY_SECONDS,
         ]);
     }
 
-    /**
-     * Re-issue a fresh 6-digit OTP for an active login challenge.
-     */
+    public function verifyOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'code' => ['required', 'digits:6'],
+            'remember' => ['sometimes', 'boolean'],
+        ]);
+
+        $email = mb_strtolower(trim($validated['email']));
+        $otp = DB::table('login_otps')->where('email', $email)->first();
+
+        if (! $otp || now()->greaterThanOrEqualTo($otp->expires_at)) {
+            DB::table('login_otps')->where('email', $email)->delete();
+
+            throw ValidationException::withMessages([
+                'code' => ['The verification code has expired. Request a new code.'],
+            ]);
+        }
+
+        if ($otp->attempts >= self::OTP_MAX_ATTEMPTS) {
+            DB::table('login_otps')->where('email', $email)->delete();
+
+            throw ValidationException::withMessages([
+                'code' => ['Too many incorrect attempts. Request a new code.'],
+            ]);
+        }
+
+        if (! Hash::check($validated['code'], $otp->code)) {
+            DB::table('login_otps')->where('id', $otp->id)->increment('attempts');
+
+            throw ValidationException::withMessages([
+                'code' => ['Incorrect 6-digit verification code.'],
+            ]);
+        }
+
+        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        DB::table('login_otps')->where('email', $email)->delete();
+
+        if (! $user || strtolower($user->status) !== 'active') {
+            throw ValidationException::withMessages([
+                'email' => ['This account is unavailable. Contact your Head admin.'],
+            ]);
+        }
+
+        $remember = (bool) ($validated['remember'] ?? false);
+        $expiresAt = now()->addSeconds($remember ? 30 * 86400 : 8 * 3600);
+        $token = $user->createToken('web', ['*'], $expiresAt);
+        $user->forceFill(['last_active_at' => now()])->save();
+
+        return response()->json([
+            'token' => $token->plainTextToken,
+            'user' => $this->userPayload($user),
+        ]);
+    }
+
     public function resendOtp(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $validated = $request->validate([
             'email' => ['required', 'email'],
         ]);
 
-        $user = User::whereRaw('LOWER(email) = ?', [strtolower($data['email'])])->first();
+        $email = mb_strtolower(trim($validated['email']));
+        $otp = DB::table('login_otps')->where('email', $email)->first();
 
-        if (! $user) {
-            return response()->json(['ok' => false, 'message' => 'Account not found.'], 404);
+        if (! $otp) {
+            throw ValidationException::withMessages([
+                'email' => ['Verification session expired. Request a new code.'],
+            ]);
         }
 
-        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes(5),
+        if (now()->diffInSeconds($otp->created_at) < self::OTP_RESEND_SECONDS) {
+            return response()->json([
+                'message' => 'Please wait before requesting another code.',
+            ], 429);
+        }
+
+        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        if (! $user || strtolower($user->status) !== 'active') {
+            DB::table('login_otps')->where('email', $email)->delete();
+
+            throw ValidationException::withMessages([
+                'email' => ['Verification session expired. Request a new code.'],
+            ]);
+        }
+
+        $this->sendOtp($email);
+
+        return response()->json([
+            'email' => $user->email,
+            'expiresInSeconds' => self::OTP_EXPIRY_SECONDS,
         ]);
-
-        $payload = ['ok' => true, 'expires_in' => 300];
-        if (app()->environment('local', 'testing')) {
-            $payload['demo_otp'] = $otp;
-        }
-
-        return response()->json($payload);
     }
 
-    /**
-     * Return the currently authenticated user profile and permissions.
-     */
-    public function me(Request $request): JsonResponse
-    {
-        return response()->json(['user' => $this->serializeUser($request->user())]);
-    }
-
-    /**
-     * Revoke the active Sanctum token and record the sign-out in the audit log.
-     */
     public function logout(Request $request): JsonResponse
     {
-        $user = $request->user();
-        if ($user) {
-            AuditLogger::record($user, 'Dashboard', 'Signed out', 'Office Portal', 'Signed out');
-            $user->currentAccessToken()?->delete();
-        }
+        $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['ok' => true]);
     }
 
-    private function serializeUser(User $user): array
+    public function me(Request $request): JsonResponse
+    {
+        return response()->json([
+            'user' => $this->userPayload($request->user()),
+        ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $request->user()->forceFill(['name' => $validated['name']])->save();
+
+        return response()->json([
+            'user' => $this->userPayload($request->user()->refresh()),
+        ]);
+    }
+
+    private function sendOtp(string $email): void
+    {
+        $code = (string) random_int(100000, 999999);
+
+        DB::table('login_otps')->updateOrInsert(
+            ['email' => $email],
+            [
+                'code' => Hash::make($code),
+                'expires_at' => now()->addSeconds(self::OTP_EXPIRY_SECONDS),
+                'attempts' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        Mail::to($email)->send(new LoginOtpMail($code));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userPayload(User $user): array
     {
         return [
-            'id' => $user->id,
+            'id' => (string) $user->getKey(),
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role,
-            'role_label' => $user->role_label,
+            'programs' => $user->programs ?? [],
+            'customPermissions' => $user->custom_permissions,
             'status' => $user->status,
-            'permissions' => $user->permissions ?? User::defaultPermissionsForRole($user->role),
+            'lastActiveAt' => $user->last_active_at?->toISOString(),
         ];
     }
 }

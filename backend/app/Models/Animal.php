@@ -8,42 +8,38 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Animal extends Model
 {
+    protected $primaryKey = 'id';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
     protected $fillable = [
+        'id',
         'client_id',
-        'category',
-        'animal_code',
         'name',
-        'species',
+        'type',
         'breed',
         'sex',
-        'birthday',
-        'age_label',
-        'color',
-        'head_count',
-        'is_castrated',
-        'approval_status',
-        'rejection_reason',
-        'photo_url',
-        'registered_at',
+        'birth_date',
+        'animal_group',
+        'status',
     ];
 
     protected function casts(): array
     {
         return [
-            'birthday' => 'date:Y-m-d',
-            'registered_at' => 'date:Y-m-d',
-            'is_castrated' => 'boolean',
-            'head_count' => 'integer',
+            'birth_date' => 'date',
         ];
     }
 
     public function client(): BelongsTo
     {
-        return $this->belongsTo(Client::class);
+        return $this->belongsTo(ClientRecord::class, 'client_id');
     }
 
-    public function serviceRecords(): HasMany
+    public function services(): HasMany
     {
-        return $this->hasMany(ServiceRecord::class);
+        return $this->hasMany(AnimalService::class, 'animal_id');
     }
 }
