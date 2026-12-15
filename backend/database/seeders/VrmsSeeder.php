@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Animal;
 use App\Models\AuditLog;
+use App\Models\Barangay;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Event;
@@ -47,6 +48,8 @@ class VrmsSeeder extends Seeder
 
     public function run(): void
     {
+        $this->seedBarangays();
+
         if (User::exists()) {
             return;
         }
@@ -59,6 +62,16 @@ class VrmsSeeder extends Seeder
         $this->seedStocks();
         $this->seedIncidents();
         $this->seedAuditLogs($head);
+    }
+
+    private function seedBarangays(): void
+    {
+        foreach (self::BARANGAYS as $b) {
+            Barangay::firstOrCreate(
+                ['name' => $b['name']],
+                ['latitude' => $b['lat'], 'longitude' => $b['lng']],
+            );
+        }
     }
 
     private function seedUsers(): User

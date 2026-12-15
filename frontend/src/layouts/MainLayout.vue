@@ -2,7 +2,7 @@
   <div class="vrms-fit" :style="fitStyle">
     <div class="vrms-shell" :class="{ 'shell-dashboard': route.name === 'dashboard' || route.name === 'incidents' }">
       <div class="vrms-row" :class="{ 'dashboard-row': route.name === 'dashboard' || route.name === 'incidents' }">
-        <aside id="sb" class="sb" :class="{ mini: mini || compact }">
+        <aside id="sb" class="sb no-print" :class="{ mini: mini || compact }">
           <button
             v-if="!compact"
             id="sbTg"
@@ -93,7 +93,11 @@
         </aside>
 
         <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map', 'ct-incidents': route.name === 'incidents' }">
-          <router-view />
+          <q-layout view="lHh Lpr lFf" style="min-height: 100%">
+            <q-page-container>
+              <router-view />
+            </q-page-container>
+          </q-layout>
         </div>
       </div>
     </div>
@@ -191,7 +195,7 @@ const groups = reactive({ reports: false, settings: false })
 
 function syncGroups () {
   if (route.path.startsWith('/reports')) groups.reports = true
-  if (route.path.startsWith('/audit-log') || route.path.startsWith('/user-management')) groups.settings = true
+  if (route.path.startsWith('/audit-log') || route.path.startsWith('/users')) groups.settings = true
 }
 
 function onGroup (key) {
@@ -204,7 +208,7 @@ function onGroup (key) {
   groups[key] = !groups[key]
 }
 
-const isProgram = (p) => route.path === '/reports' && route.query.program === p
+const isProgram = (p) => route.path === '/reports' && (route.query.program || route.query.prog || 'v') === p
 const goReport = (p) => router.push({ path: '/reports', query: { program: p } })
 
 /* ---------- signed-in user + logout ---------- */
@@ -251,7 +255,7 @@ onBeforeUnmount(() => {
 
 <style>
 /* ===== fit-to-screen wrapper ===== */
-.vrms-fit{--bg:#eef5f0;--ink:#17261d;--g:#136c3a;--mut:#66756c;--line:#e0e8e3;position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--bg);color:var(--ink);font:14px/1.5 Poppins,system-ui,sans-serif}
+.vrms-fit{--bg:#eef5f0;--vrms-bg:#edf1ee;--ink:#17261d;--vrms-ink:#1f2a24;--g:#136c3a;--mut:#66756c;--line:#e0e8e3;position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--bg,var(--vrms-bg));color:var(--ink,var(--vrms-ink));font:14px/1.5 Poppins,system-ui,sans-serif}
 .vrms-shell{height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain}
 .vrms-shell.shell-dashboard{overflow:hidden}
 .vrms-row{display:flex;min-height:100%;height:max-content}

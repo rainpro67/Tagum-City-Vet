@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\HeatmapController;
 use App\Http\Controllers\Api\IncidentController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\StockController;
@@ -26,8 +27,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         Route::get('/dashboard', [DashboardController::class, 'summary']);
+        Route::get('/dashboard/summary', [DashboardController::class, 'frontendSummary']);
+        Route::get('/dashboard/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
+        Route::get('/dashboard/events', [DashboardController::class, 'events']);
+        Route::get('/heatmap', [HeatmapController::class, 'index']);
 
         Route::get('/incidents', [IncidentController::class, 'index']);
+        Route::get('/incidents/export', [IncidentController::class, 'export']);
         Route::post('/incidents', [IncidentController::class, 'store']);
         Route::patch('/incidents/{incident}', [IncidentController::class, 'update']);
         Route::post('/incidents/{incident}/ban', [IncidentController::class, 'toggleBan']);
@@ -73,8 +79,17 @@ Route::prefix('v1')->group(function () {
         Route::patch('/users/{user}', [UserController::class, 'update']);
         Route::patch('/users/{user}/permissions', [UserController::class, 'updatePermissions']);
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
+        Route::patch('/users/{user}/password', [UserController::class, 'resetPassword']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
     });
 });
+
+Route::prefix('dashboard')->middleware('auth:sanctum')->group(function () {
+    Route::get('/summary', [DashboardController::class, 'frontendSummary']);
+    Route::get('/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
+    Route::get('/events', [DashboardController::class, 'events']);
+});
+
+Route::get('/heatmap', [HeatmapController::class, 'index'])->middleware('auth:sanctum');

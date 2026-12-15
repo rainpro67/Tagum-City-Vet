@@ -14,6 +14,12 @@ class AuditLogController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        if (! $user || ! $user->hasPageActionPermission('au', 'view')) {
+            return response()->json(['message' => 'You are not authorized to view the audit log.'], 403);
+        }
+
         $query = AuditLog::query();
 
         if ($area = $request->string('area')->toString()) {

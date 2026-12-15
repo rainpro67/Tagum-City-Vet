@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BannedReporter;
+use App\Models\Barangay;
 use App\Models\Client;
 use App\Models\Incident;
 use App\Services\AuditLogger;
 use App\Services\IncidentXlsxExporter;
-use Database\Seeders\VrmsSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -248,7 +248,7 @@ class IncidentController extends Controller
             $nextNum++;
         } while (Incident::where('incident_no', $incidentNo)->exists());
 
-        $coord = collect(VrmsSeeder::BARANGAYS)->firstWhere('name', $data['barangay']);
+        $coord = Barangay::coordinateList()->firstWhere('name', $data['barangay']);
         $reporterName = trim((string) ($data['reporter_name'] ?? ''));
 
         $incident = Incident::create([
