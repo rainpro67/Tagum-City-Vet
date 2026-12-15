@@ -78,6 +78,7 @@ Route::prefix('v1')->group(function () {
         Route::patch('/users/{user}', [UserController::class, 'update']);
         Route::patch('/users/{user}/permissions', [UserController::class, 'updatePermissions']);
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
+        Route::patch('/users/{user}/password', [UserController::class, 'resetPassword']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index']);

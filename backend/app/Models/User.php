@@ -103,4 +103,17 @@ class User extends Authenticatable
             'us' => ['pr' => [], 'ac' => []],
         ];
     }
+
+    public function hasPageActionPermission(string $page, string $action): bool
+    {
+        if ($this->role === 'head') {
+            return true;
+        }
+
+        $permissions = $this->permissions ?? self::defaultPermissionsForRole($this->role);
+        $pagePermissions = $permissions[$page] ?? null;
+        $actions = is_array($pagePermissions) ? ($pagePermissions['ac'] ?? []) : [];
+
+        return is_array($actions) && in_array($action, $actions, true);
+    }
 }

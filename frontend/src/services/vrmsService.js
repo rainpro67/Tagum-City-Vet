@@ -75,6 +75,7 @@ export const usersApi = {
   update: (id, payload) => api.patch(`/users/${id}`, payload).then(r => r.data),
   updatePermissions: (id, payload) => api.patch(`/users/${id}/permissions`, payload).then(r => r.data),
   updateStatus: (id, status) => api.patch(`/users/${id}/status`, { status }).then(r => r.data),
+  resetPassword: (id, payload) => api.patch(`/users/${id}/password`, payload).then(r => r.data),
   remove: (id) => api.delete(`/users/${id}`).then(r => r.data),
 }
 
