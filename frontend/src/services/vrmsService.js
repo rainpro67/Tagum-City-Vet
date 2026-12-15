@@ -12,6 +12,10 @@ export const dashboardApi = {
   summary: (params) => api.get('/dashboard', { params }).then(r => r.data),
 }
 
+export const heatmapApi = {
+  get: (params) => api.get('/heatmap', { params }).then(r => r.data),
+}
+
 export const incidentsApi = {
   list: (params) => api.get('/incidents', { params }).then(r => r.data),
   create: (payload) => api.post('/incidents', payload).then(r => r.data),

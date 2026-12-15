@@ -114,4 +114,36 @@ class VrmsApiTest extends TestCase
             ->assertJsonStructure(['events']);
         $this->assertNotEmpty($events->json('events'));
     }
+
+    public function test_heatmap_endpoint_requires_authentication(): void
+    {
+        $this->getJson('/api/v1/heatmap')->assertUnauthorized();
+        $this->getJson('/api/heatmap')->assertUnauthorized();
+    }
+
+    public function test_heatmap_endpoint_reads_barangays_incidents_and_events_from_database(): void
+    {
+        $user = User::where('email', 'admin@yourcity.gov')->firstOrFail();
+        $token = $user->createToken('test-token')->plainTextToken;
+        $headers = ['Authorization' => "Bearer {$token}"];
+
+        $response = $this->getJson('/api/v1/heatmap', $headers)
+            ->assertOk()
+            ->assertJsonStructure([
+                'barangays' => [
+                    ['id', 'name', 'lat', 'lng', 'incidents_total', 'incidents_open', 'services_total', 'events_total'],
+                ],
+                'incidents',
+                'events',
+                'summary' => ['total_barangays', 'incidents_on_map', 'open_incidents', 'active_events', 'services_total'],
+            ]);
+
+        $this->assertCount(23, $response->json('barangays'));
+        $this->assertGreaterThan(0, $response->json('summary.incidents_on_map'));
+        $this->assertGreaterThan(0, $response->json('summary.active_events'));
+
+        $filtered = $this->getJson('/api/heatmap?barangay=Apokon', $headers)->assertOk();
+        $incidentBarangays = collect($filtered->json('incidents'))->pluck('barangay')->unique()->all();
+        $this->assertSame(['Apokon'], $incidentBarangays);
+    }
 }

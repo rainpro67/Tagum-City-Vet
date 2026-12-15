@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Barangay;
 use App\Models\Client;
 use App\Models\Incident;
 use App\Services\AuditLogger;
-use Database\Seeders\VrmsSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -77,7 +77,7 @@ class IncidentController extends Controller
         ]);
 
         $nextNum = ((int) Incident::max('id')) + 160;
-        $coord = collect(VrmsSeeder::BARANGAYS)->firstWhere('name', $data['barangay']);
+        $coord = Barangay::coordinateList()->firstWhere('name', $data['barangay']);
 
         $incident = Incident::create([
             'incident_no' => 'RI-2026-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT),

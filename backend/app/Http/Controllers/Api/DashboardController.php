@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Animal;
+use App\Models\Barangay;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Event;
@@ -12,7 +13,6 @@ use App\Models\ServiceRecord;
 use App\Models\StockBatch;
 use App\Models\StockItem;
 use Carbon\Carbon;
-use Database\Seeders\VrmsSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,7 +47,7 @@ class DashboardController extends Controller
         $incidents = Incident::orderByDesc('incident_date')->orderByDesc('id')->get();
         $events = Event::orderBy('event_date')->get();
 
-        $barangayStats = collect(VrmsSeeder::BARANGAYS)->map(function (array $b) use ($incidents, $records) {
+        $barangayStats = Barangay::coordinateList()->map(function (array $b) use ($incidents, $records) {
             $bIncidents = $incidents->where('barangay', $b['name']);
             $bRecords = $records->filter(fn (ServiceRecord $r) => $r->client?->barangay === $b['name']);
 
@@ -164,7 +164,7 @@ class DashboardController extends Controller
             fn ($rows) => $rows->sum(fn (array $row) => $metric === 'q' ? $row['quantity'] : 1)
         );
 
-        $barangays = collect(VrmsSeeder::BARANGAYS)->map(fn (array $b) => [
+        $barangays = Barangay::coordinateList()->map(fn (array $b) => [
             'name' => $b['name'],
             'total' => (int) ($barangayTotals->get($b['name']) ?? 0),
         ])->values();

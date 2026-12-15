@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\HeatmapController;
 use App\Http\Controllers\Api\IncidentController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\StockController;
@@ -29,6 +30,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard/summary', [DashboardController::class, 'frontendSummary']);
         Route::get('/dashboard/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
         Route::get('/dashboard/events', [DashboardController::class, 'events']);
+        Route::get('/heatmap', [HeatmapController::class, 'index']);
 
         Route::get('/incidents', [IncidentController::class, 'index']);
         Route::post('/incidents', [IncidentController::class, 'store']);
@@ -87,3 +89,5 @@ Route::prefix('dashboard')->middleware('auth:sanctum')->group(function () {
     Route::get('/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
     Route::get('/events', [DashboardController::class, 'events']);
 });
+
+Route::get('/heatmap', [HeatmapController::class, 'index'])->middleware('auth:sanctum');
