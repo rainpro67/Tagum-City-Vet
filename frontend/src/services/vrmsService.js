@@ -14,6 +14,7 @@ export const dashboardApi = {
 
 export const incidentsApi = {
   list: (params) => api.get('/incidents', { params }).then(r => r.data),
+  exportFile: (params) => api.get('/incidents/export', { params, responseType: 'blob' }).then(r => r.data),
   create: (payload) => api.post('/incidents', payload).then(r => r.data),
   update: (id, payload) => api.patch(`/incidents/${id}`, payload).then(r => r.data),
   toggleBan: (id, payload) => api.post(`/incidents/${id}/ban`, payload).then(r => r.data),

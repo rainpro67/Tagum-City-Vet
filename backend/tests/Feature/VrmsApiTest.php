@@ -50,11 +50,13 @@ class VrmsApiTest extends TestCase
                 'animal_stats' => ['pets', 'livestock', 'pet_total', 'livestock_total'],
                 'stocks',
                 'stock_attention',
-                'kpis',
+                'kpis' => ['incidents', 'open_incidents'],
                 'charts',
                 'upcoming_bookings',
                 'ongoing_events',
                 'latest_records',
+                'trend_records',
+                'trend_incidents',
                 'heatmap',
             ]);
 
