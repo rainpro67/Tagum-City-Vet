@@ -2,7 +2,7 @@
   <div class="vrms-fit" :style="fitStyle">
     <div class="vrms-shell">
       <div class="vrms-row">
-        <aside id="sb" class="sb" :class="{ mini }">
+        <aside id="sb" class="sb no-print" :class="{ mini }">
           <button
             id="sbTg"
             type="button"
@@ -34,7 +34,7 @@
                 <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5c.5 2.5 3.5 3.8 3.5 7a3.5 3.5 0 0 1-7 0c0-1.3.6-2.1 1.2-2.8.3 1 .8 1.4 1.3 1.6C6.6 5.3 7 3.3 8 1.5z"/></svg>Heat Map</button>
             </div>
 
-            <router-link to="/reported-incidents" class="ri-l" active-class="on" :title="navTitle('Incidents')">
+            <router-link to="/incidents" class="ri-l" active-class="on" :title="navTitle('Incidents')">
               <svg class="i" viewBox="0 0 16 16"><path d="M8 2.2 1.6 13.2a1 1 0 0 0 .87 1.5h11.06a1 1 0 0 0 .87-1.5z"/><path d="M8 6.3v3.2"/><path d="M8 11.9h.01"/></svg>Incidents</router-link>
             <router-link to="/bookings" active-class="on" :title="navTitle('Bookings')">
               <svg class="i" viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="12" rx="1.5"/><path d="M6 2.5V1.5h4v1M5.5 8.5l2 2 3-3.5"/></svg>Bookings</router-link>
@@ -42,7 +42,7 @@
               <svg class="i" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="11.5" rx="1.5"/><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3"/></svg>Events</router-link>
             <router-link to="/stocks" active-class="on" :title="navTitle('Stocks')">
               <svg class="i" viewBox="0 0 16 16"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>Stocks</router-link>
-            <router-link to="/client-records" active-class="on" :title="navTitle('Client Records')">
+            <router-link to="/clients" active-class="on" :title="navTitle('Client Records')">
               <svg class="i" viewBox="0 0 16 16"><path d="M1.5 3.5h4.5l1.5 2h7v8h-13z"/></svg>Client Records</router-link>
 
             <a
@@ -79,7 +79,7 @@
             <div id="stsub" class="sub" :class="{ open: groups.settings }">
               <router-link to="/audit-log" active-class="on">
                 <svg class="i" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="9" height="12" rx="1.5"/><path d="M6 2.5V1.5h4v1M5.5 7h5M5.5 10h5"/></svg>Audit Log</router-link>
-              <router-link to="/user-management" active-class="on">
+              <router-link to="/users" active-class="on">
                 <svg class="i" viewBox="0 0 16 16"><circle cx="6" cy="5" r="2"/><path d="M2 13c0-2.5 2-4 4-4s4 1.5 4 4"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M11 9c2 0 3.5 1.2 3.5 3.5"/></svg>User Management</router-link>
             </div>
           </nav>
@@ -91,8 +91,12 @@
           <a id="lo" class="lo" href="#" @click.prevent="openLogout">⇥ Logout</a>
         </aside>
 
-        <div class="ct">
-          <router-view />
+        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map' }">
+          <q-layout view="lHh Lpr lFf" style="min-height: 100%">
+            <q-page-container>
+              <router-view />
+            </q-page-container>
+          </q-layout>
         </div>
       </div>
     </div>
@@ -188,7 +192,7 @@ const groups = reactive({ reports: false, settings: false })
 
 function syncGroups () {
   if (route.path.startsWith('/reports')) groups.reports = true
-  if (route.path.startsWith('/audit-log') || route.path.startsWith('/user-management')) groups.settings = true
+  if (route.path.startsWith('/audit-log') || route.path.startsWith('/users')) groups.settings = true
 }
 
 function onGroup (key) {
@@ -201,7 +205,7 @@ function onGroup (key) {
   groups[key] = !groups[key]
 }
 
-const isProgram = (p) => route.path === '/reports' && route.query.program === p
+const isProgram = (p) => route.path === '/reports' && (route.query.program || route.query.prog || 'v') === p
 const goReport = (p) => router.push({ path: '/reports', query: { program: p } })
 
 /* ---------- signed-in user + logout ---------- */
@@ -247,7 +251,7 @@ onBeforeUnmount(() => {
 
 <style>
 /* ===== fit-to-screen wrapper ===== */
-.vrms-fit{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--bg);color:var(--ink);font:14px/1.5 Poppins,system-ui,sans-serif}
+.vrms-fit{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--vrms-bg,#edf1ee);color:var(--vrms-ink,#1f2a24);font:14px/1.5 Poppins,system-ui,sans-serif}
 .vrms-shell{height:100%;overflow-x:hidden;overflow-y:auto}
 .vrms-row{display:flex;min-height:100%}
 
@@ -301,6 +305,7 @@ onBeforeUnmount(() => {
 
 /* ===== page area ===== */
 .ct{flex:1;min-width:0;padding:22px 28px 40px}
+.ct.ct-dashboard{padding-bottom:20px}
 
 /* ===== logout confirmation ===== */
 .lgo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(16,40,28,.45);padding:16px}

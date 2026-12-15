@@ -1,251 +1,138 @@
 <template>
-  <q-page class="vrms-page">
-    <div class="vrms-page-header">
-      <div>
-        <div class="vrms-title-bar"></div>
-        <h1 class="vrms-h1">{{ mapOpen ? 'Heat Map' : 'Dashboard' }}</h1>
-        <p class="vrms-sub">
-          {{ clockDate }} · {{ clockTime }}
-        </p>
+  <div id="dsh" class="dashboard-page">
+    <header class="dashboard-head">
+      <div class="t">
+        <h1>Dashboard</h1>
+        <p>{{ dashboardSummary }}</p>
       </div>
 
-      <div class="row items-center q-gutter-sm no-print">
-        <q-btn-toggle
-          v-model="program"
-          dense
-          unelevated
-          no-caps
-          toggle-color="primary"
-          color="white"
-          text-color="grey-8"
-          :options="[
-            { label: 'All Programs', value: 'all' },
-            { label: 'Vaccination', value: 'v' },
-            { label: 'Livestock', value: 'l' },
-            { label: 'Castration', value: 'c' },
-          ]"
-        />
-        <q-btn
-          :unelevated="mapOpen"
-          :outline="!mapOpen"
-          color="primary"
-          no-caps
-          rounded
-          :icon="mapOpen ? 'dashboard' : 'local_fire_department'"
-          :label="mapOpen ? 'Back to Dashboard' : 'Open Heat Map'"
-          @click="mapOpen = !mapOpen"
-        />
+      <div class="hd-r">
+        <div class="clk">
+          <div class="clk-t">{{ clockTime }}</div>
+          <div class="clk-d">{{ clockDate }}</div>
+          <div class="clk-l"><i aria-hidden="true"></i><b>Live</b><span>· updated</span><em>just now</em></div>
+        </div>
+        <label class="period-select">
+          <span class="sr-only">Select period</span>
+          <select v-model="period">
+            <option v-for="choice in periods" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
+          </select>
+        </label>
       </div>
+    </header>
+
+    <div v-if="period === 'custom'" class="custom-range">
+      <input v-model="customFrom" type="date" aria-label="From date">
+      <span>to</span>
+      <input v-model="customTo" type="date" aria-label="To date">
     </div>
 
-    <div v-if="loading" class="row justify-center q-py-xl">
-      <q-spinner color="primary" size="42px" />
-    </div>
+    <div v-if="error" class="load-error" role="alert">{{ error }}</div>
 
-    <template v-else-if="data">
-      <!-- Interactive Heat Map View -->
-      <div v-if="mapOpen" class="q-mb-lg">
-        <BarangayHeatMap
-          :barangays="data.heatmap.barangays"
-          :incidents="data.heatmap.incidents"
-          :events="data.heatmap.events"
-          :focus-incident-id="ui.focusIncidentId"
-        />
-      </div>
+    <main class="dashboard-main">
+      <KpiCards :items="kpis" />
 
-      <!-- KPI Cards -->
-      <div class="row q-col-gutter-md q-mb-lg">
-        <div v-for="kpi in kpiCards" :key="kpi.label" class="col-12 col-sm-6 col-md-3">
-          <div class="vrms-card q-pa-md full-height cursor-pointer" @click="router.push(kpi.to)">
-            <div class="row items-center justify-between q-mb-xs">
-              <span class="text-caption text-weight-bold text-grey-7 text-uppercase">{{ kpi.label }}</span>
-              <q-icon :name="kpi.icon" :color="kpi.color" size="22px" />
-            </div>
-            <div class="text-h4 text-weight-bold" style="color: var(--green-900)">{{ kpi.value }}</div>
-            <div class="text-caption text-grey-7 q-mt-xs">{{ kpi.sub }}</div>
+      <section class="mid-dashboard" aria-label="Dashboard activity">
+        <div class="dashboard-maincol">
+          <BookingsStrip
+            :walk-ins="walkIns"
+            :walk-ins-by-day="walkInsByDay"
+            :appointments="upcomingBookings"
+          />
+          <div class="insights-grid">
+            <AnimalStats
+              :pets="animalStats.pets"
+              :livestock="animalStats.livestock"
+              :pet-total="animalStats.petTotal"
+              :livestock-total="animalStats.livestockTotal"
+            />
+            <BarangayRank :rows="barangayRanking" />
           </div>
         </div>
-      </div>
-
-      <!-- Charts & Upcoming -->
-      <div class="row q-col-gutter-md q-mb-lg">
-        <div class="col-12 col-md-6">
-          <div class="vrms-card q-pa-md full-height">
-            <div class="row items-center justify-between q-mb-md">
-              <div>
-                <div class="text-subtitle1 text-weight-bold text-primary">Services by Program</div>
-                <div class="text-caption text-grey-7">Recorded veterinary treatments</div>
-              </div>
-              <q-btn flat dense no-caps color="primary" label="Open Reports" to="/reports" />
-            </div>
-
-            <div class="q-gutter-y-md">
-              <div v-for="bar in programBars" :key="bar.label">
-                <div class="row justify-between text-caption text-weight-bold q-mb-xs">
-                  <span>{{ bar.label }}</span>
-                  <span>{{ bar.count }}</span>
-                </div>
-                <q-linear-progress :value="bar.ratio" :color="bar.color" rounded size="10px" />
-              </div>
-            </div>
-
-            <q-separator class="q-my-md" />
-            <div class="text-caption text-weight-bold text-grey-7 text-uppercase q-mb-sm">By Species</div>
-            <div class="row q-gutter-xs">
-              <q-chip v-for="(cnt, sp) in data.charts.by_species" :key="sp" dense color="green-1" text-color="primary">
-                <b>{{ sp }}</b>: {{ cnt }}
-              </q-chip>
-            </div>
-          </div>
+        <div class="dashboard-sidecol">
+          <StockSummary :items="stockItems" :attention="stockAttention" />
+          <EventsCard :events="events" />
         </div>
+      </section>
 
-        <div class="col-12 col-md-6">
-          <div class="vrms-card q-pa-md full-height">
-            <div class="row items-center justify-between q-mb-sm">
-              <div>
-                <div class="text-subtitle1 text-weight-bold text-primary">Next Appointments</div>
-                <div class="text-caption text-grey-7">Upcoming clinic &amp; barangay bookings</div>
-              </div>
-              <q-btn flat dense no-caps color="primary" label="View Bookings" to="/bookings" />
-            </div>
+      <section class="below-dashboard">
+        <section class="services-row" aria-label="Services">
+          <article v-for="service in serviceCounts" :key="service.key" class="service-card" :class="`svc-${service.key}`">
+            <span>{{ service.label }}</span>
+            <b>{{ Number(service.value).toLocaleString() }}</b>
+            <small>{{ metricLabel }} in this period</small>
+          </article>
+        </section>
+        <ActivityCharts :charts="charts" />
+        <RecentActivity :records="recentActivity" />
+      </section>
+    </main>
 
-            <q-list separator dense>
-              <q-item v-for="bk in data.upcoming_bookings" :key="bk.id" class="q-px-none">
-                <q-item-section>
-                  <q-item-label class="text-weight-bold">{{ bk.client?.name }} · {{ bk.service }}</q-item-label>
-                  <q-item-label caption>{{ formatDate(bk.booking_date) }} · {{ bk.time_slot }} · {{ bk.visit_place }}</q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <span class="vrms-pill" :class="bk.status === 'Approved' ? 'vrms-pill--success' : 'vrms-pill--warning'">
-                    {{ bk.status }}
-                  </span>
-                </q-item-section>
-              </q-item>
-              <q-item v-if="!data.upcoming_bookings.length">
-                <q-item-section class="text-grey-6 text-center q-py-md">No upcoming appointments</q-item-section>
-              </q-item>
-            </q-list>
-          </div>
-        </div>
-      </div>
-
-      <!-- Ongoing Events & Latest Records -->
-      <div class="row q-col-gutter-md">
-        <div class="col-12 col-md-5">
-          <div class="vrms-card q-pa-md full-height">
-            <div class="row items-center justify-between q-mb-sm">
-              <div class="text-subtitle1 text-weight-bold text-primary">Active Events</div>
-              <q-btn flat dense no-caps color="primary" label="Manage Events" to="/events" />
-            </div>
-            <q-list separator dense>
-              <q-item v-for="ev in data.ongoing_events" :key="ev.id" class="q-px-none">
-                <q-item-section>
-                  <q-item-label class="text-weight-bold">{{ ev.title }}</q-item-label>
-                  <q-item-label caption>{{ ev.location }} · {{ formatDate(ev.event_date) }}</q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <span class="vrms-pill vrms-pill--success">{{ ev.status }}</span>
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </div>
-        </div>
-
-        <div class="col-12 col-md-7">
-          <div class="vrms-card q-pa-md full-height">
-            <div class="row items-center justify-between q-mb-sm">
-              <div class="text-subtitle1 text-weight-bold text-primary">Latest Service Records</div>
-              <q-btn flat dense no-caps color="primary" label="All Reports" to="/reports" />
-            </div>
-            <q-markup-table flat dense separator="horizontal">
-              <thead>
-                <tr>
-                  <th class="text-left">Date</th>
-                  <th class="text-left">Client</th>
-                  <th class="text-left">Animal</th>
-                  <th class="text-left">Treatment</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="rec in data.latest_records" :key="rec.id">
-                  <td>{{ formatDate(rec.service_date) }}</td>
-                  <td>{{ rec.client?.name }}</td>
-                  <td>{{ rec.animal?.name || 'Livestock' }} ({{ rec.animal?.species || 'Herd' }})</td>
-                  <td>{{ rec.treatment_type }}</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
-          </div>
-        </div>
-      </div>
-    </template>
-  </q-page>
+    <div v-if="loading" class="ld" role="status" aria-live="polite">Loading records…</div>
+  </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import BarangayHeatMap from '@/components/BarangayHeatMap.vue'
-import { formatDate } from '@/assets/tagumBarangays'
-import { dashboardApi } from '@/services/vrmsService'
-import { useUiStore } from '@/stores/ui'
+import ActivityCharts from '../components/dashboard/ActivityCharts.vue'
+import AnimalStats from '../components/dashboard/AnimalStats.vue'
+import BarangayRank from '../components/dashboard/BarangayRank.vue'
+import BookingsStrip from '../components/dashboard/BookingsStrip.vue'
+import EventsCard from '../components/dashboard/EventsCard.vue'
+import KpiCards from '../components/dashboard/KpiCards.vue'
+import RecentActivity from '../components/dashboard/RecentActivity.vue'
+import StockSummary from '../components/dashboard/StockSummary.vue'
+import { useDashboard } from '../composables/useDashboard'
 
-const props = defineProps({
-  initialMapOpen: { type: Boolean, default: false },
-})
+const periods = [
+  { value: 'today', label: 'Daily' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: '7', label: 'Weekly' },
+  { value: '30', label: 'Monthly' },
+  { value: 'month', label: 'This month' },
+  { value: 'custom', label: 'Custom' },
+]
 
-const router = useRouter()
-const ui = useUiStore()
-
-const mapOpen = ref(props.initialMapOpen)
-const program = ref('all')
-const loading = ref(true)
-const data = ref(null)
 const now = ref(new Date())
-
 let clockTimer = null
 
+const {
+  period,
+  customFrom,
+  customTo,
+  dateRange,
+  metricLabel,
+  records,
+  upcomingBookings,
+  events,
+  walkIns,
+  walkInsByDay,
+  animalStats,
+  barangayRanking,
+  serviceCounts,
+  stockItems,
+  stockAttention,
+  kpis,
+  charts,
+  recentActivity,
+  loading,
+  error,
+  loadDashboard,
+} = useDashboard()
+
 const clockTime = computed(() => now.value.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }))
-const clockDate = computed(() => now.value.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }))
-
-const kpiCards = computed(() => {
-  if (!data.value) return []
-  const k = data.value.kpis
-  return [
-    { label: 'Clients & Animals', value: k.clients, sub: `${k.pets} pets · ${k.livestock_heads} livestock heads`, icon: 'pets', color: 'primary', to: '/clients' },
-    { label: 'Vaccinations', value: k.vaccinations, sub: `${k.castrations} spay/neuter · ${k.livestock_treatments} livestock`, icon: 'vaccines', color: 'deep-purple', to: '/reports?prog=v' },
-    { label: 'Open Incidents', value: k.open_incidents, sub: `${k.pending_bookings} pending bookings · ${k.ongoing_events} active events`, icon: 'warning_amber', color: 'negative', to: '/incidents' },
-    { label: 'Stock Alerts', value: k.low_stock_alerts + k.expiring_stock_alerts, sub: `${k.low_stock_alerts} low stock · ${k.expiring_stock_alerts} expiring soon`, icon: 'inventory_2', color: 'warning', to: '/stocks' },
-  ]
+const clockDate = computed(() => now.value.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))
+const dashboardSummary = computed(() => {
+  const date = new Date(`${dateRange.value.to}T00:00:00`)
+  const label = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const periodLabel = period.value === 'today' ? `${label} (today)` : period.value === 'yesterday' ? `${label} (yesterday)` : `${dateRange.value.from} – ${dateRange.value.to}`
+  return `${periodLabel} · ${records.value.length.toLocaleString()} records`
 })
 
-const programBars = computed(() => {
-  if (!data.value) return []
-  const p = data.value.charts.by_program
-  const max = Math.max(1, p.v, p.l, p.c)
-  return [
-    { label: 'Anti-rabies Vaccination', count: p.v, ratio: p.v / max, color: 'deep-purple' },
-    { label: 'Livestock Deworming & Vitamins', count: p.l, ratio: p.l / max, color: 'info' },
-    { label: 'Spay / Neuter (Castration)', count: p.c, ratio: p.c / max, color: 'pink' },
-  ]
-})
-
-async function loadSummary() {
-  loading.value = true
-  try {
-    data.value = await dashboardApi.summary({ program: program.value })
-  } finally {
-    loading.value = false
-  }
-}
-
-watch(() => props.initialMapOpen, (val) => {
-  mapOpen.value = val
-})
-watch(program, loadSummary)
+watch([period, customFrom, customTo], loadDashboard)
 
 onMounted(() => {
-  loadSummary()
+  loadDashboard()
   clockTimer = setInterval(() => { now.value = new Date() }, 1000)
 })
 
@@ -253,3 +140,50 @@ onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer)
 })
 </script>
+
+<style>
+#dsh{--g:#136c3a;--g2:#0e5230;--pu:#136c3a;--ink:#17261d;--mut:#66756c;--line:#e0e8e3;--bg:#eef5f0;color:var(--ink);font:14px/1.5 Poppins,system-ui,sans-serif;box-sizing:border-box}
+#dsh *{box-sizing:border-box}
+#dsh.dashboard-page{width:calc(100% + 16px);height:calc(var(--vrms-vh,100vh) - 42px);margin-right:-16px;overflow:hidden;padding:16px 0 12px;background:transparent}
+#dsh h1,#dsh h2,#dsh h3{margin:0}
+#dsh button:focus-visible,#dsh input:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+#dsh .dashboard-head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+#dsh .dashboard-head h1{font-size:40px;line-height:1.05;color:var(--g);font-weight:800;letter-spacing:-.025em}
+#dsh .dashboard-head p{margin:7px 0 0;font-size:13px;color:var(--mut)}
+#dsh .hd-r{display:flex;flex-wrap:wrap;gap:34px;align-items:center;margin-left:auto}
+#dsh .clk{text-align:right;font-family:Figtree,Poppins,system-ui,sans-serif;line-height:1.18;white-space:nowrap;flex:none}
+#dsh .clk-t{font-size:32px;font-weight:800;color:var(--g);letter-spacing:.01em;font-variant-numeric:tabular-nums;min-width:8.6ch}
+#dsh .clk-d{font-size:13px;font-weight:500;color:#66756c;margin-top:2px}
+#dsh .clk-l{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:12px;color:#66756c;margin-top:1px}
+#dsh .clk-l i{width:9px;height:9px;border-radius:50%;background:#1f9d55;flex:none}
+#dsh .clk-l b{font-weight:700;color:var(--g)}
+#dsh .clk-l em{font-style:normal;font-weight:600;color:#1b2a21}
+#dsh .period-select{position:relative;display:block;width:150px;height:46px}
+#dsh .period-select:after{content:"";position:absolute;right:17px;top:19px;width:6px;height:6px;border-right:1.5px solid #136c3a;border-bottom:1.5px solid #136c3a;transform:rotate(45deg);pointer-events:none}
+#dsh .period-select select{width:100%;height:100%;appearance:none;padding:0 38px 0 17px;border:1px solid #74b28d;border-radius:13px;background:#e8f4ec;color:#136c3a;font:600 13px Figtree,Poppins,system-ui,sans-serif;cursor:pointer}
+#dsh .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#dsh .custom-range{display:flex;justify-content:flex-end;align-items:center;gap:7px;margin-top:8px;color:var(--mut);font-size:12px}
+#dsh .custom-range input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+#dsh main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:22px}
+#dsh main>*{min-width:0}
+#dsh .mid-dashboard{display:grid;grid-template-columns:minmax(0,3.2fr) minmax(0,1fr);gap:12px;min-width:0}
+#dsh .dashboard-maincol{display:grid;grid-template-rows:138px 343px;gap:12px;min-width:0}
+#dsh .insights-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+#dsh .dashboard-sidecol{display:grid;grid-template-rows:228px minmax(0,1fr);gap:12px;width:100%;height:493px;min-width:0;min-height:0}
+#dsh .dashboard-sidecol>*{min-height:0}
+#dsh .services-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#dsh .service-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:12px 16px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--g);border-radius:12px;box-shadow:0 1px 3px rgba(20,60,35,.08)}
+#dsh .service-card span{font-size:12.5px;color:var(--mut)}
+#dsh .service-card b{grid-column:2;grid-row:1/3;font-size:24px;color:var(--g);font-variant-numeric:tabular-nums}
+#dsh .service-card small{font-size:11px;color:var(--mut)}
+#dsh .svc-c{border-top-color:#7c3aed}
+#dsh .svc-c b{color:#7c3aed}
+#dsh .svc-l{border-top-color:#e08a1e}
+#dsh .svc-l b{color:#e08a1e}
+#dsh .below-dashboard{display:grid;gap:12px;min-width:0}
+#dsh .ld{position:fixed;inset:0;background:rgba(255,255,255,.7);display:grid;place-items:center;z-index:3000;font-weight:600;color:var(--g);pointer-events:none}
+#dsh .load-error{margin-top:12px;padding:10px 14px;border:1px solid #f0c3bf;border-radius:10px;background:#fdecea;color:#8f1a13;font-size:13px}
+#dsh .empty{color:var(--mut);padding:24px;text-align:center}
+@media(max-width:1100px){#dsh .mid-dashboard{grid-template-columns:minmax(0,1fr)}#dsh .dashboard-maincol{grid-template-rows:auto}#dsh .dashboard-sidecol{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;height:auto}#dsh .services-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){#dsh.dashboard-page{width:auto;height:calc(var(--vrms-vh,100vh) - 42px);min-height:0;margin-right:0;padding:16px 0 12px}#dsh .dashboard-head{align-items:flex-start}#dsh .dashboard-head h1{font-size:32px}#dsh .hd-r{width:100%;margin-left:0;justify-content:space-between;gap:16px}#dsh .insights-grid,#dsh .dashboard-sidecol{grid-template-columns:1fr;grid-template-rows:auto}#dsh .dashboard-sidecol{height:auto}#dsh .services-row{grid-template-columns:1fr}#dsh .charts{grid-template-columns:1fr}}
+</style>
