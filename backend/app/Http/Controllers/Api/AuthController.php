@@ -24,10 +24,26 @@ class AuthController extends Controller
         $user = User::whereRaw('LOWER(email) = ?', [strtolower($data['email'])])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            AuditLogger::record(
+                null,
+                'Dashboard',
+                'Failed sign-in',
+                'Office Portal',
+                'Rejected sign-in attempt.'
+            );
+
             return response()->json(['ok' => false, 'error' => 'invalid_credentials', 'message' => 'Incorrect email or password.'], 401);
         }
 
         if ($user->status === 'disabled') {
+            AuditLogger::record(
+                null,
+                'Dashboard',
+                'Failed sign-in',
+                'Office Portal',
+                'Rejected sign-in attempt for a disabled account.'
+            );
+
             return response()->json(['ok' => false, 'error' => 'disabled', 'message' => 'Your account has been disabled. Contact your administrator.'], 403);
         }
 

@@ -148,6 +148,40 @@ class VrmsApiTest extends TestCase
         $this->assertSame(['Apokon'], $incidentBarangays);
     }
 
+    public function test_audit_log_records_failed_sign_ins_without_summary_stats(): void
+    {
+        $admin = User::where('email', 'admin@yourcity.gov')->firstOrFail();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $admin->email,
+            'password' => 'incorrect-password',
+        ])->assertUnauthorized();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/audit-logs')
+            ->assertOk()
+            ->assertJsonPath('data.0.action', 'Failed sign-in')
+            ->assertJsonStructure([
+                'data' => [['id', 'actor_name', 'action', 'area', 'logged_at']],
+                'filters' => ['areas', 'actors'],
+            ])
+            ->assertJsonMissingPath('stats');
+    }
+
+    public function test_staff_without_audit_permission_cannot_read_audit_logs(): void
+    {
+        $staff = User::where('email', 'maria.santos@tagumvet.gov.ph')->firstOrFail();
+        $staff->update([
+            'role' => 'vac',
+            'role_label' => User::ROLES['vac'],
+            'permissions' => User::defaultPermissionsForRole('vac'),
+        ]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/audit-logs')
+            ->assertForbidden();
+    }
+
     public function test_staff_without_user_management_permission_cannot_list_users(): void
     {
         $staff = User::where('email', 'maria.santos@tagumvet.gov.ph')->firstOrFail();
