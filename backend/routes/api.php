@@ -26,6 +26,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         Route::get('/dashboard', [DashboardController::class, 'summary']);
+        Route::get('/dashboard/summary', [DashboardController::class, 'frontendSummary']);
+        Route::get('/dashboard/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
+        Route::get('/dashboard/events', [DashboardController::class, 'events']);
 
         Route::get('/incidents', [IncidentController::class, 'index']);
         Route::post('/incidents', [IncidentController::class, 'store']);
@@ -77,4 +80,10 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
     });
+});
+
+Route::prefix('dashboard')->middleware('auth:sanctum')->group(function () {
+    Route::get('/summary', [DashboardController::class, 'frontendSummary']);
+    Route::get('/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
+    Route::get('/events', [DashboardController::class, 'events']);
 });

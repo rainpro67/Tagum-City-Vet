@@ -67,4 +67,51 @@ class VrmsApiTest extends TestCase
             'password' => 'Admin@12345',
         ])->assertForbidden();
     }
+
+    public function test_dashboard_endpoints_require_authentication(): void
+    {
+        $this->getJson('/api/dashboard/summary')->assertUnauthorized();
+        $this->getJson('/api/dashboard/bookings/upcoming')->assertUnauthorized();
+        $this->getJson('/api/dashboard/events')->assertUnauthorized();
+    }
+
+    public function test_dashboard_endpoints_read_seeded_database_data(): void
+    {
+        $user = User::where('email', 'admin@yourcity.gov')->firstOrFail();
+        $token = $user->createToken('test-token')->plainTextToken;
+        $headers = ['Authorization' => "Bearer {$token}"];
+
+        $summary = $this->getJson('/api/dashboard/summary?period=30', $headers)
+            ->assertOk()
+            ->assertJsonStructure([
+                'records',
+                'reports',
+                'incidents',
+                'kpis' => ['all_animals', 'pets', 'livestock', 'bookings', 'pending_bookings', 'incidents'],
+                'walk_ins',
+                'stocks',
+                'stock_attention',
+                'barangays',
+            ]);
+
+        $this->assertNotEmpty($summary->json('records'));
+        $this->assertNotEmpty($summary->json('incidents'));
+        $this->assertNotEmpty($summary->json('stocks'));
+        $this->assertCount(23, $summary->json('barangays'));
+        $this->assertGreaterThan(0, $summary->json('kpis.all_animals'));
+
+        $vacOnly = $this->getJson('/api/dashboard/summary?period=30&category=v', $headers)->assertOk();
+        $vacPrograms = collect($vacOnly->json('records'))->pluck('program')->unique()->all();
+        $this->assertSame(['v'], $vacPrograms);
+
+        $bookings = $this->getJson('/api/dashboard/bookings/upcoming', $headers)
+            ->assertOk()
+            ->assertJsonStructure(['bookings']);
+        $this->assertNotEmpty($bookings->json('bookings'));
+
+        $events = $this->getJson('/api/dashboard/events', $headers)
+            ->assertOk()
+            ->assertJsonStructure(['events']);
+        $this->assertNotEmpty($events->json('events'));
+    }
 }
