@@ -1,14 +1,15 @@
 <template>
   <div class="vrms-fit" :style="fitStyle">
-    <div class="vrms-shell">
-      <div class="vrms-row">
-        <aside id="sb" class="sb no-print" :class="{ mini }">
+    <div class="vrms-shell" :class="{ 'shell-dashboard': route.name === 'dashboard' }">
+      <div class="vrms-row" :class="{ 'dashboard-row': route.name === 'dashboard' }">
+        <aside id="sb" class="sb no-print" :class="{ mini: mini || compact }">
           <button
+            v-if="!compact"
             id="sbTg"
             type="button"
             class="sb-tg"
             :aria-label="mini ? 'Expand menu' : 'Collapse menu'"
-            :aria-expanded="String(!mini)"
+            :aria-expanded="String(!mini && !compact)"
             :title="mini ? 'Expand menu' : 'Collapse menu'"
             @click="setMini(!mini, true)"
           >&#8249;</button>
@@ -91,7 +92,7 @@
           <a id="lo" class="lo" href="#" @click.prevent="openLogout">⇥ Logout</a>
         </aside>
 
-        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map' }">
+        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map', 'ct-incidents': route.name === 'incidents' || route.name === 'bookings' || route.name === 'events' || route.name === 'clients' || route.name === 'reports' }">
           <q-layout view="lHh Lpr lFf" style="min-height: 100%">
             <q-page-container>
               <router-view />
@@ -141,12 +142,14 @@ const auth = useAuthStore()
 const FIT_TO_SCREEN = true
 const FIT = { w: 1560, h: 880 }
 const box = reactive({ k: 1, w: 0, h: 0 })
+const compact = computed(() => box.w <= 820)
 
 function fit () {
   if (typeof window === 'undefined') return
   const W = window.innerWidth
   const H = window.innerHeight
-  const k = FIT_TO_SCREEN ? Math.min(W / FIT.w, H / FIT.h) : 1
+  const responsivePage = ['dashboard', 'heat-map', 'incidents', 'bookings', 'events', 'clients', 'reports'].includes(route.name)
+  const k = FIT_TO_SCREEN && !responsivePage ? Math.min(W / FIT.w, H / FIT.h) : 1
   box.k = k
   box.w = W / k
   box.h = H / k
@@ -185,7 +188,7 @@ function autoMini (m) {
 }
 provide('vrmsNav', { mini, setMini, autoMini })
 
-const navTitle = (label) => (mini.value ? label : null)
+const navTitle = (label) => (mini.value || compact.value ? label : null)
 
 /* ---------- Reports / Settings groups ---------- */
 const groups = reactive({ reports: false, settings: false })
@@ -232,6 +235,7 @@ function onKey (e) {
 
 watch(() => route.fullPath, () => {
   syncGroups()
+  fit()
 })
 
 // run once before the first paint so nothing flashes
@@ -251,12 +255,14 @@ onBeforeUnmount(() => {
 
 <style>
 /* ===== fit-to-screen wrapper ===== */
-.vrms-fit{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--vrms-bg,#edf1ee);color:var(--vrms-ink,#1f2a24);font:14px/1.5 Poppins,system-ui,sans-serif}
-.vrms-shell{height:100%;overflow-x:hidden;overflow-y:auto}
-.vrms-row{display:flex;min-height:100%}
+.vrms-fit{--bg:#eef5f0;--vrms-bg:#edf1ee;--ink:#17261d;--vrms-ink:#1f2a24;--g:#136c3a;--mut:#66756c;--line:#e0e8e3;position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:radial-gradient(1100px 460px at 88% -12%,#e0f1e6 0,transparent 62%),var(--bg,var(--vrms-bg));color:var(--ink,var(--vrms-ink));font:14px/1.5 Poppins,system-ui,sans-serif}
+.vrms-shell{height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain}
+.vrms-shell.shell-dashboard{overflow:hidden}
+.vrms-row{display:flex;min-height:100%;height:max-content}
+.vrms-row.dashboard-row{height:100%;min-height:0}
 
 /* ===== sidebar ===== */
-.sb{width:212px;flex:none;background:#136c3a;color:#fff;display:flex;flex-direction:column;padding:16px 14px;position:sticky;top:0;height:var(--vrms-vh,100vh);transition:width .2s ease;overflow:visible;z-index:1300}
+.sb{width:188px;flex:none;background:#136c3a;color:#fff;display:flex;flex-direction:column;padding:16px 14px;position:sticky;top:0;height:var(--vrms-vh,100vh);transition:width .2s ease;overflow:visible;z-index:1300}
 .lg{display:flex;gap:10px;align-items:center;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.18);margin-bottom:12px}
 .lg svg{flex:none}
 .lg b{display:block;font-size:10px;line-height:1.25;font-weight:700;letter-spacing:.01em}
@@ -305,7 +311,9 @@ onBeforeUnmount(() => {
 
 /* ===== page area ===== */
 .ct{flex:1;min-width:0;padding:22px 28px 40px}
-.ct.ct-dashboard{padding-bottom:20px}
+.ct.ct-dashboard{box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:32px 22px 12px 18px}
+.ct.ct-incidents{box-sizing:border-box;min-height:var(--vrms-vh,100vh);padding:18px 24px 16px}
+@media(max-width:1100px){.vrms-shell.shell-dashboard{overflow-y:auto}.vrms-row.dashboard-row{height:max-content;min-height:100%}.ct.ct-dashboard,.ct.ct-incidents{height:auto;min-height:100%;overflow:visible;padding:16px 18px 20px}}
 
 /* ===== logout confirmation ===== */
 .lgo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(16,40,28,.45);padding:16px}
@@ -318,4 +326,22 @@ onBeforeUnmount(() => {
 .lgo-bt button.ok{background:#0d7a3a;border-color:#0d7a3a;color:#fff}
 .lgo-bt button:hover{filter:brightness(.96)}
 .lgo-bt button:focus-visible{outline:2px solid #136c3a;outline-offset:2px}
+
+@media print {
+  html, body, #q-app, .vrms-fit, .vrms-shell, .vrms-row, .ct, .q-layout, .q-page-container, .q-page {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    display: block !important;
+  }
+  .sb, .lgo {
+    display: none !important;
+  }
+}
 </style>

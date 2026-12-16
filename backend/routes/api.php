@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', fn () => response()->json(['ok' => true, 'service' => 'Tagum City Veterinary Office VRMS API']));
+    Route::get('/animals/{animal}/photo', [ClientController::class, 'animalPhoto']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/login', [AuthController::class, 'login']);
@@ -33,6 +34,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/heatmap', [HeatmapController::class, 'index']);
 
         Route::get('/incidents', [IncidentController::class, 'index']);
+        Route::get('/incidents/export', [IncidentController::class, 'export']);
         Route::post('/incidents', [IncidentController::class, 'store']);
         Route::patch('/incidents/{incident}', [IncidentController::class, 'update']);
         Route::post('/incidents/{incident}/ban', [IncidentController::class, 'toggleBan']);
@@ -44,10 +46,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/bookings/verify-client', [BookingController::class, 'verifyClient']);
         Route::get('/bookings/schedule', [BookingController::class, 'scheduleBlocks']);
         Route::post('/bookings/schedule', [BookingController::class, 'toggleScheduleBlock']);
+        Route::post('/bookings/schedule/batch', [BookingController::class, 'saveScheduleBatch']);
 
         Route::get('/events', [EventController::class, 'index']);
+        Route::get('/events/verify-client', [EventController::class, 'verifyClient']);
         Route::post('/events', [EventController::class, 'store']);
+        Route::get('/events/{event}', [EventController::class, 'show']);
         Route::patch('/events/{event}', [EventController::class, 'update']);
+        Route::post('/events/{event}/start', [EventController::class, 'startEvent']);
+        Route::post('/events/{event}/end', [EventController::class, 'endEvent']);
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::get('/events/{event}/registrations', [EventController::class, 'registrations']);
         Route::post('/events/{event}/registrations', [EventController::class, 'storeRegistration']);

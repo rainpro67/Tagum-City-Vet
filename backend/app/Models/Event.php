@@ -19,6 +19,7 @@ class Event extends Model
         'veterinarian',
         'technician',
         'medicine_lot_no',
+        'medicine_type',
         'medicine_source',
         'medicine_expiry',
         'reason',

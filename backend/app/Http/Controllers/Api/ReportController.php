@@ -16,8 +16,12 @@ class ReportController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = ServiceRecord::with([
-            'client:id,client_code,name,sex,contact,barangay,address,birthday',
-            'animal:id,animal_code,name,species,breed,sex,age_label,color,head_count',
+            'client:id,client_code,name,sex,contact,barangay,address,birthday,registered_at',
+            'client.animals:id,client_id,category,animal_code,name,species,breed,sex,birthday,age_label,color,head_count,photo_url,approval_status',
+            'client.serviceRecords' => fn ($q) => $q->select('id', 'client_id', 'animal_id', 'program', 'service_date', 'treatment_type', 'handled_by', 'technician')
+                ->orderByDesc('service_date')
+                ->orderByDesc('id'),
+            'animal:id,animal_code,name,species,breed,sex,age_label,color,head_count,photo_url',
             'event:id,event_code,title,medicine_lot_no,medicine_source,medicine_expiry,reason',
         ]);
 

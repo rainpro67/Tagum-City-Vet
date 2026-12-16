@@ -51,15 +51,16 @@ function toggleSort() {
 .rh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .rh h2{margin:0;font-size:14px;line-height:1.2;font-weight:700;white-space:nowrap}
 .rank-controls{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid #e0e8e3;border-radius:10px}
-.rank-controls button{height:25px;padding:0 9px;border:0;border-radius:7px;background:transparent;color:#66756c;font:600 10px Figtree,Poppins,system-ui,sans-serif;cursor:pointer}
+.rank-controls button{height:25px;padding:0 9px;border:0;border-radius:7px;background:transparent;color:#66756c;font:600 10px Figtree,Poppins,system-ui,sans-serif;cursor:pointer;transition:background-color .15s ease,color .15s ease}
 .rank-controls button.on,.rank-controls button.rank-sort{background:#136c3a;color:#fff}
 .rank-controls button.rank-sort{width:25px;padding:0;font-size:14px}
+.rank-controls button:focus-visible{outline:2px solid #136c3a;outline-offset:2px}
 .rank-list{min-height:0;max-height:286px;overflow-x:hidden;overflow-y:auto}
-.row{display:grid;grid-template-columns:22px minmax(0,1fr) 28px;gap:8px;align-items:center;padding:7px 4px;border-top:1px solid #e0e8e3;border-radius:10px;font-size:12px;color:#6b7a70}
+.row{display:grid;grid-template-columns:18px minmax(0,1fr) 36px;gap:6px;align-items:center;padding:7px 4px;border-top:1px solid #e0e8e3;border-radius:10px;font-size:12px;color:#6b7a70}
 .row:hover{background:#f1f7f3}
 .row s{display:block;height:6px;border-radius:3px;background:#e8f0ea;margin-top:3px;overflow:hidden}
 .row u{display:block;height:100%;background:#136c3a;text-decoration:none}
-.row b{text-align:right;min-width:34px;font-variant-numeric:tabular-nums}
+.row b{text-align:right;min-width:0;font-variant-numeric:tabular-nums}
 .row .n{color:#66756c;font-size:11px}
 .empty{color:#66756c;padding:24px;text-align:center;margin:0}
 </style>

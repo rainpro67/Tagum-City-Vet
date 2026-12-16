@@ -40,7 +40,7 @@
       </div>
       <template v-else>
         <div class="kx-b">
-          <em :class="item.danger ? 'dn' : 'up'">{{ item.subtitle }}</em>
+          <em :class="item.subtitleTone || (item.danger ? 'dn' : 'up')">{{ item.subtitle }}</em>
         </div>
         <div class="kx-spark" aria-label="Daily activity for the past week">
           <div v-for="day in item.spark" :key="`${item.key}-${day.label}`" :class="{ today: day.active }">
@@ -67,7 +67,7 @@ function barHeight(value, rows) {
 <style scoped>
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .k.kx{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:224px;padding:18px 18px 12px;border:1px solid #e1eae4;border-radius:20px;background:#fff;box-shadow:0 2px 8px rgba(20,60,35,.05);overflow:hidden;font-family:Figtree,Poppins,system-ui,sans-serif}
-.k.kx:hover{transform:none;box-shadow:0 0 0 2px #136c3a}
+.k.kx:hover{transform:none;box-shadow:inset 0 0 0 2px #136c3a}
 .kx-t{display:flex;gap:12px;align-items:flex-start;min-width:0}
 .kx-i{flex:none;width:46px;height:46px;border-radius:14px;background:#e6f2ea;color:#136c3a;display:grid;place-items:center;font-style:normal}
 .kx-i svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

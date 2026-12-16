@@ -16,6 +16,7 @@ class Client extends Model
         'sex',
         'birthday',
         'registered_at',
+        'status',
         'is_banned',
         'ban_reason',
     ];

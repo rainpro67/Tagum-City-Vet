@@ -1,5 +1,5 @@
 <template>
-  <q-page class="vrms-page">
+  <q-page class="vrms-page heat-map-page">
     <div class="vrms-page-header">
       <div>
         <div class="vrms-title-bar"></div>
@@ -27,7 +27,8 @@
       </div>
     </div>
 
-    <div v-if="loading" class="row justify-center q-py-xl">
+    <p v-if="error" class="heat-map-error" role="alert">{{ error }}</p>
+    <div v-else-if="loading" class="row justify-center q-py-xl heat-map-loading" role="status">
       <q-spinner color="primary" size="42px" />
     </div>
 
@@ -43,19 +44,32 @@
 
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import BarangayHeatMap from '@/components/BarangayHeatMap.vue'
 import { heatmapApi } from '@/services/vrmsService'
+import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
+const router = useRouter()
+const auth = useAuthStore()
 const ui = useUiStore()
 const program = ref('all')
 const loading = ref(true)
 const data = ref(null)
+const error = ref('')
 
 async function loadHeatmap() {
   loading.value = true
+  error.value = ''
   try {
     data.value = await heatmapApi.get({ program: program.value })
+  } catch (requestError) {
+    if (requestError.response?.status === 401) {
+      auth.clearSession()
+      await router.replace('/login')
+      return
+    }
+    error.value = requestError.message || 'Unable to load the heat map.'
   } finally {
     loading.value = false
   }
@@ -64,3 +78,9 @@ async function loadHeatmap() {
 watch(program, loadHeatmap)
 onMounted(loadHeatmap)
 </script>
+
+<style scoped>
+.heat-map-page{min-width:0}
+.heat-map-error{margin:0 0 16px;padding:10px 14px;border:1px solid #f0c3bf;border-radius:10px;background:#fdecea;color:#8f1a13;font-size:13px}
+.heat-map-loading{padding:24px;color:#66756c}
+</style>

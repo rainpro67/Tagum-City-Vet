@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { BARANGAY_NAMES } from '../assets/tagumBarangays'
-import http from '../api/http'
+import { dashboardApi } from '../services/vrmsService'
 import { useAuthStore } from '../stores/auth'
 
 const CATEGORY_LABELS = {
@@ -61,7 +61,7 @@ function recordCategory(record) {
 }
 
 function normalizeRecord(record, index) {
-  const date = dateKey(record.d ?? record.date ?? record.service_date ?? record.report_date ?? record.reported_at ?? record.recorded_at ?? record.created_at)
+  const date = dateKey(record.d ?? record.date ?? record.service_date ?? record.incident_date ?? record.report_date ?? record.reported_at ?? record.recorded_at ?? record.created_at)
   if (!date) throw new Error('A dashboard record is missing its date.')
 
   const rawBarangay = record.b ?? record.barangay ?? record.client?.barangay
@@ -69,7 +69,10 @@ function normalizeRecord(record, index) {
     ? BARANGAY_NAMES[rawBarangay] || `Barangay ${rawBarangay + 1}`
     : rawBarangay?.name || rawBarangay || 'Unspecified'
 
-  const quantityValue = Number(record.q ?? record.quantity ?? record.head_count ?? record.animals_count ?? 1)
+  const headCountTotal = record.head_counts && typeof record.head_counts === 'object'
+    ? Object.values(record.head_counts).reduce((total, count) => total + (Number(count) || 0), 0)
+    : undefined
+  const quantityValue = Number(record.q ?? record.quantity ?? record.head_count ?? record.animals_count ?? headCountTotal ?? record.animal?.head_count ?? 1)
   return {
     ...record,
     id: record.id ?? index,
@@ -129,6 +132,24 @@ function sparkFor(rows, predicate = () => true, useQuantity = false) {
   })
 }
 
+function comparisonFor(spark) {
+  const today = Number(spark[spark.length - 1]?.value) || 0
+  const yesterday = Number(spark[spark.length - 2]?.value) || 0
+  if (!yesterday) {
+    return {
+      text: today ? 'New activity today' : 'No activity yesterday',
+      tone: 'up',
+    }
+  }
+  if (today === yesterday) return { text: 'Same as yesterday', tone: 'up' }
+
+  const change = Math.round((Math.abs(today - yesterday) / yesterday) * 100)
+  return {
+    text: `${change}% ${today < yesterday ? 'fewer' : 'more'} than yesterday`,
+    tone: today < yesterday ? 'dn' : 'up',
+  }
+}
+
 export function useDashboard() {
   const router = useRouter()
   const auth = useAuthStore()
@@ -139,7 +160,10 @@ export function useDashboard() {
   const customTo = ref(localDate(new Date()))
   const summary = ref({})
   const records = ref([])
+  const recordCount = ref(0)
   const reports = ref([])
+  const trendRecords = ref([])
+  const trendReports = ref([])
   const upcomingBookings = ref([])
   const events = ref([])
   const loading = ref(false)
@@ -182,14 +206,33 @@ export function useDashboard() {
     })
     return days.map((date) => ({
       label: date === localDate(end) ? 'Today' : new Intl.DateTimeFormat('en', { weekday: 'short' }).format(new Date(`${date}T00:00:00`)),
-      value: walkInRecords.value
-        .filter((record) => record.date === date)
+      value: trendRecords.value
+        .filter((record) => record.date === date && (
+          record.walk_in === true
+          || record.source === 'walk-in'
+          || record.source === 'Walk-in'
+          || !record.booking_id
+        ))
         .reduce((sum, record) => sum + (metric.value === 'q' ? record.quantity : 1), 0),
       active: date === localDate(end),
     }))
   })
 
   const animalStats = computed(() => {
+    const aggregate = summary.value.animal_stats
+    if (aggregate) {
+      const rows = (items) => (Array.isArray(items) ? items : []).map((item) => [
+        item.species || 'Unknown',
+        Number(item.total) || 0,
+      ])
+      return {
+        pets: rows(aggregate.pets),
+        livestock: rows(aggregate.livestock).slice(0, 6),
+        petTotal: numberFrom(aggregate, ['pet_total'], 0),
+        livestockTotal: numberFrom(aggregate, ['livestock_total'], 0),
+      }
+    }
+
     const species = new Map()
     displayedRecords.value.forEach((record) => {
       const current = species.get(record.species) || 0
@@ -208,10 +251,11 @@ export function useDashboard() {
 
   const barangayRanking = computed(() => {
     const counts = new Map(BARANGAY_NAMES.map((name) => [name, 0]))
-    const supplied = Array.isArray(summary.value.barangays) ? summary.value.barangays : []
+    const barangays = summary.value.barangays ?? summary.value.heatmap?.barangays
+    const supplied = Array.isArray(barangays) ? barangays : []
     supplied.forEach((barangay) => {
       const name = barangay.name ?? barangay.barangay
-      if (name) counts.set(name, Number(barangay.total ?? barangay.count ?? 0))
+      if (name) counts.set(name, Number(barangay.total ?? barangay.count ?? barangay.services_total ?? 0))
     })
     if (!supplied.length) {
       displayedRecords.value.forEach((record) => {
@@ -246,7 +290,7 @@ export function useDashboard() {
   })
   const stockAttention = computed(() => numberFrom(
     summary.value,
-    ['stock_attention', 'low_stock_count', 'needs_attention'],
+    ['stock_attention', 'low_stock_count', 'needs_attention', 'low_stock_alerts'],
     stockItems.value.filter((item) => item.needsAttention).length,
   ))
 
@@ -254,6 +298,13 @@ export function useDashboard() {
     const source = summary.value.kpis || summary.value.metrics || summary.value
     const petTotal = numberFrom(source, ['pets', 'pet_count'], animalStats.value.petTotal)
     const livestockTotal = numberFrom(source, ['livestock', 'livestock_heads', 'livestock_count'], animalStats.value.livestockTotal)
+    const animalSpark = sparkFor(trendRecords.value, () => true, true)
+    const petSpark = sparkFor(trendRecords.value, (record) => ['dog', 'cat'].includes(String(record.species).toLowerCase()), true)
+    const livestockSpark = sparkFor(trendRecords.value, (record) => !['dog', 'cat'].includes(String(record.species).toLowerCase()), true)
+    const incidentSpark = sparkFor(trendReports.value)
+    const animalTrend = comparisonFor(animalSpark)
+    const petTrend = comparisonFor(petSpark)
+    const livestockTrend = comparisonFor(livestockSpark)
     const confirmedBookings = upcomingBookings.value.filter((booking) => (
       !booking.status || ['approved', 'confirmed'].includes(String(booking.status).toLowerCase())
     )).length
@@ -262,13 +313,19 @@ export function useDashboard() {
       ['pending_approval', 'pending_bookings', 'awaiting_approval'],
       upcomingBookings.value.filter((booking) => String(booking.status || '').toLowerCase() === 'pending').length,
     )
+    const openIncidents = numberFrom(
+      source,
+      ['open_incidents'],
+      reports.value.filter((report) => Number(report.status) < 2).length,
+    )
     return [
       {
         key: 'animals',
         label: 'All animals',
         value: numberFrom(source, ['all_animals', 'animals', 'total_animals'], petTotal + livestockTotal),
-        subtitle: 'Current period',
-        spark: sparkFor(records.value, () => true, true),
+        subtitle: animalTrend.text,
+        subtitleTone: animalTrend.tone,
+        spark: animalSpark,
         icon: 'paw',
       },
       {
@@ -283,24 +340,26 @@ export function useDashboard() {
         key: 'pets',
         label: 'Pets',
         value: petTotal,
-        subtitle: 'Current period',
-        spark: sparkFor(records.value, (record) => ['dog', 'cat'].includes(String(record.species).toLowerCase()), true),
+        subtitle: petTrend.text,
+        subtitleTone: petTrend.tone,
+        spark: petSpark,
         icon: 'cat',
       },
       {
         key: 'livestock',
         label: 'Livestock',
         value: livestockTotal,
-        subtitle: 'Current period',
-        spark: sparkFor(records.value, (record) => !['dog', 'cat'].includes(String(record.species).toLowerCase()), true),
+        subtitle: livestockTrend.text,
+        subtitleTone: livestockTrend.tone,
+        spark: livestockSpark,
         icon: 'home',
       },
       {
         key: 'incidents',
         label: 'Incidents',
-        value: numberFrom(source, ['incidents', 'reports', 'total_reports'], reports.value.length),
-        subtitle: 'Needs attention',
-        spark: sparkFor(reports.value),
+        value: numberFrom(source, ['incidents', 'reports', 'total_reports', 'open_incidents'], reports.value.length),
+        subtitle: `${openIncidents.toLocaleString()} still open`,
+        spark: incidentSpark,
         icon: 'warn',
         danger: true,
       },
@@ -339,24 +398,23 @@ export function useDashboard() {
     try {
       const params = {
         ...dateRange.value,
-        period: period.value,
-        category: category.value,
-        metric: metric.value,
+        program: category.value === 'a' ? 'all' : category.value,
       }
-      const [summaryResponse, bookingsResponse, eventsResponse] = await Promise.all([
-        http.get('/api/dashboard/summary', { params }),
-        http.get('/api/dashboard/bookings/upcoming', { params }),
-        http.get('/api/dashboard/events', { params }),
-      ])
+      const summaryPayload = await dashboardApi.summary(params)
       if (currentRequest !== requestNumber) return
 
-      const summaryPayload = summaryResponse.data
       const recordRows = listFrom(summaryPayload, ['records', 'latest_records'], 'records')
       records.value = recordRows.map(normalizeRecord)
-      summary.value = Array.isArray(summaryPayload) ? {} : (summaryPayload?.data && !Array.isArray(summaryPayload.data) ? summaryPayload.data : summaryPayload)
-      reports.value = optionalList(summary.value, ['reports', 'incidents']).map(normalizeRecord)
-      upcomingBookings.value = listFrom(bookingsResponse.data, ['bookings', 'upcoming_bookings'], 'appointments')
-      events.value = listFrom(eventsResponse.data, ['events', 'upcoming_events', 'ongoing_events'], 'events')
+      recordCount.value = numberFrom(summaryPayload, ['records_count'], recordRows.length)
+      summary.value = {
+        ...summaryPayload,
+        barangays: summaryPayload.heatmap?.barangays || [],
+      }
+      reports.value = optionalList(summaryPayload.heatmap, ['incidents']).map(normalizeRecord)
+      trendRecords.value = optionalList(summaryPayload, ['trend_records']).map(normalizeRecord)
+      trendReports.value = optionalList(summaryPayload, ['trend_incidents']).map(normalizeRecord)
+      upcomingBookings.value = listFrom(summaryPayload, ['upcoming_bookings'], 'appointments')
+      events.value = listFrom(summaryPayload, ['ongoing_events'], 'events')
     } catch (requestError) {
       if (currentRequest !== requestNumber) return
       if (requestError.response?.status === 401) {
@@ -380,6 +438,7 @@ export function useDashboard() {
     categoryLabel,
     metricLabel,
     records: displayedRecords,
+    recordCount,
     upcomingBookings,
     events,
     walkIns,
