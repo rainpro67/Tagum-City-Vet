@@ -7,11 +7,17 @@ use App\Models\Animal;
 use App\Models\Booking;
 use App\Models\BookingScheduleBlock;
 use App\Models\Client;
+use App\Models\ServiceRecord;
+use App\Models\StockBatch;
+use App\Models\StockItem;
+use App\Models\StockLog;
 use App\Services\AuditLogger;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BookingController extends Controller
 {
@@ -58,9 +64,9 @@ class BookingController extends Controller
 
         if ($timeOfDay = $request->string('time_of_day')->toString()) {
             if ($timeOfDay === 'morning') {
-                $query->where('time_slot', 'like', '%AM -%');
+                $query->where('booking_hour', '<', 12);
             } elseif ($timeOfDay === 'afternoon') {
-                $query->where('time_slot', 'not like', '%AM -%');
+                $query->where('booking_hour', '>=', 12);
             }
         }
 
@@ -76,13 +82,13 @@ class BookingController extends Controller
             $like = "%{$q}%";
             $query->where(function (Builder $sub) use ($like) {
                 $sub->where('booking_code', 'like', $like)
+                    ->orWhere('client_name', 'like', $like)
                     ->orWhere('service', 'like', $like)
                     ->orWhere('visit_place', 'like', $like)
                     ->orWhere('barangay', 'like', $like)
+                    ->orWhere('address', 'like', $like)
                     ->orWhere('status', 'like', $like)
-                    ->orWhere('booking_date', 'like', $like)
-                    ->orWhere('time_slot', 'like', $like)
-                    ->orWhereHas('client', fn (Builder $c) => $c->where('name', 'like', $like)->orWhere('client_code', 'like', $like));
+                    ->orWhere('booking_date', 'like', $like);
             });
         }
 
@@ -98,9 +104,7 @@ class BookingController extends Controller
             $query->limit($limit);
         }
 
-        $bookings = $query->get();
-
-        $this->hydrateAnimals($bookings);
+        $bookings = $query->get()->map(fn (Booking $b) => $this->present($b))->values();
 
         $places = Booking::query()->whereNotNull('visit_place')->where('visit_place', '!=', '')->distinct()->orderBy('visit_place')->pluck('visit_place')->values();
         $services = Booking::query()->whereNotNull('service')->where('service', '!=', '')->distinct()->orderBy('service')->pluck('service')->values();
@@ -127,12 +131,10 @@ class BookingController extends Controller
     {
         $data = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
-            'program' => ['nullable', 'in:v,l,c'],
             'service' => ['required', 'string', 'max:120'],
-            'visit_place' => ['required', 'string', 'max:80'],
-            'barangay' => ['nullable', 'string', 'max:100'],
+            'visit_place' => ['required', 'string', 'max:30'],
             'animal_ids' => ['required', 'array', 'min:1'],
-            'animal_ids.*' => ['integer', 'exists:animals,id'],
+            'animal_ids.*' => ['exists:animals,id,client_id,' . $request->input('client_id')],
             'booking_date' => ['required', 'date'],
             'time_slot' => ['required', 'string', 'max:40'],
             'notes' => ['nullable', 'string'],
@@ -149,74 +151,292 @@ class BookingController extends Controller
         }
 
         $client = Client::findOrFail($data['client_id']);
+        $animalIds = array_values(array_map('intval', $data['animal_ids']));
 
-        $year = now()->format('Y');
-        $prefix = "BK-{$year}-";
-        $maxSuffix = Booking::where('booking_code', 'like', "{$prefix}%")
-            ->pluck('booking_code')
-            ->map(fn (string $code) => (int) substr($code, strlen($prefix)))
-            ->max() ?? 100;
-        $nextNum = max($maxSuffix + 1, ((int) Booking::max('id')) + 101);
-        do {
-            $bookingCode = $prefix . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
-            $nextNum++;
-        } while (Booking::where('booking_code', $bookingCode)->exists());
-
-        $program = $data['program'] ?? $this->inferProgram($data['service']);
-
-        $booking = Booking::create([
-            'booking_code' => $bookingCode,
+        $booking = new Booking();
+        $booking->forceFill([
             'client_id' => $client->id,
-            'program' => $program,
+            'client_name' => $client->name,
+            'contact' => $client->contact,
+            'address' => $client->address,
+            'barangay' => $client->barangay,
+            'location' => $data['visit_place'] === 'Clinic' ? 'City Vet Office · Main Clinic' : $client->address,
+            'program' => $this->programFor($data['service']),
             'service' => $data['service'],
             'visit_place' => $data['visit_place'],
-            'barangay' => ($data['barangay'] ?? null) ?: $client->barangay,
-            'animal_ids' => $data['animal_ids'],
+            'animal_ids' => $this->packed('animal_ids', $animalIds),
+            'animals' => $this->packed('animals', $this->animalSnapshots($animalIds)),
             'booking_date' => $data['booking_date'],
             'time_slot' => $data['time_slot'],
-            'status' => 'Approved',
+            'booking_hour' => self::hourFor($data['time_slot']),
+            'status' => 'Pending',
             'notes' => $data['notes'] ?? '',
-        ]);
+        ])->save();
 
         AuditLogger::record($request->user(), 'Bookings', 'Created booking', $booking->booking_code, $client->name . ' · ' . $booking->service);
 
         $booking->load('client');
-        $this->hydrateAnimals(collect([$booking]));
 
-        return response()->json(['data' => $booking], 201);
+        return response()->json(['data' => $this->present($booking)], 201);
     }
 
     /**
-     * Update booking status (Approved, Rejected, Completed, Cancelled).
+     * Approve, reject, complete or cancel the booking itself. Animals keep their own status.
      */
     public function updateStatus(Request $request, Booking $booking): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['required', 'in:Pending,Approved,Rejected,Completed,Cancelled'],
-            'rejection_reason' => ['nullable', 'string', 'max:255'],
+            'status' => ['required', 'in:Approved,Rejected,Completed,Cancelled'],
+            'rejection_reason' => ['nullable', 'required_if:status,Rejected', 'string', 'max:200'],
+            'stock_item_id' => ['nullable', 'integer'],
+            'stock_batch_id' => ['nullable', 'integer'],
         ]);
 
-        $booking->update([
-            'status' => $data['status'],
-            'rejection_reason' => $data['rejection_reason'] ?? $booking->rejection_reason,
-        ]);
+        DB::transaction(function () use ($request, $booking, $data) {
+            $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            $status = $data['status'];
+            $allowed = ['Pending' => ['Approved', 'Rejected'], 'Approved' => ['Completed', 'Cancelled']];
+            abort_unless(in_array($status, $allowed[$locked->status] ?? [], true), 422, "A {$locked->status} booking cannot be marked {$status}.");
 
-        AuditLogger::record(
-            $request->user(),
-            'Bookings',
-            $data['status'] . ' booking',
-            $booking->booking_code,
-            $data['rejection_reason'] ?? 'Booking status updated to ' . $data['status']
-        );
+            $animals = $this->animalsOf($locked);
+            $changes = ['status' => $status];
+
+            if ($status === 'Approved') {
+                if (self::needsMedicine($locked->service)) {
+                    abort_if(empty($data['stock_item_id']) || empty($data['stock_batch_id']), 422, 'Choose a medicine and lot number.');
+                    $batch = $this->usableBatch((int) $data['stock_batch_id'], (int) $data['stock_item_id'], $this->headsNeeded($animals));
+                    $itemName = StockItem::find($batch->stock_item_id)?->name;
+
+                    $changes['lot_no'] = $batch->lot_number;
+                    $animals = array_map(fn (array $animal) => [
+                        ...$animal,
+                        'medicine' => [
+                            'stockItemId' => (int) $batch->stock_item_id,
+                            'stockBatchId' => (int) $batch->id,
+                            'name' => $itemName,
+                            'lotNo' => $batch->lot_number,
+                        ],
+                    ], $animals);
+                }
+
+                // Saving here also stores animal details for bookings that only had animal ids
+                $changes['animals'] = $this->packed('animals', $animals);
+            }
+
+            if ($status === 'Completed') {
+                $statuses = array_map(fn (array $a) => $a['status'] ?? 'Pending', $animals);
+                abort_if(array_intersect($statuses, ['Pending', 'Approved']) !== [], 422, 'Complete or reject each animal first.');
+                abort_unless($animals === [] || in_array('Completed', $statuses, true), 422, 'No animal was completed. Cancel the booking instead.');
+            }
+
+            if (in_array($status, ['Rejected', 'Cancelled'], true)) {
+                $changes['rejection_reason'] = $data['rejection_reason'] ?? null;
+                if ($status === 'Cancelled') {
+                    $changes['cancelled_by'] = $request->user()?->name;
+                }
+            }
+
+            $locked->forceFill($changes)->save();
+        });
 
         $fresh = $booking->fresh('client');
-        $this->hydrateAnimals(collect([$fresh]));
+        AuditLogger::record($request->user(), 'Bookings', $data['status'] . ' booking', $fresh->booking_code, $data['rejection_reason'] ?? 'Booking ' . $data['status']);
 
-        return response()->json(['data' => $fresh]);
+        return response()->json(['data' => $this->present($fresh)]);
     }
 
     /**
-     * Verify a client or pet ID (e.g. CL-2026-0001 or PET-2026-0001) and return their bookings and animals.
+     * Approve, reject or complete one animal in a booking.
+     */
+    public function updateAnimalStatus(Request $request, Booking $booking, string $animalId): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:Approved,Rejected,Completed'],
+            'reason' => ['nullable', 'required_if:status,Rejected', 'string', 'max:200'],
+        ]);
+
+        DB::transaction(function () use ($request, $booking, $animalId, $data) {
+            $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            abort_unless(in_array($locked->status, ['Pending', 'Approved'], true), 422, "This booking is already {$locked->status}.");
+
+            $animals = $this->animalsOf($locked);
+            $index = array_search((string) $animalId, array_map('strval', array_column($animals, 'id')), true);
+            abort_if($index === false, 404, 'That animal is not in this booking.');
+
+            $animal = $animals[$index];
+            $current = $animal['status'] ?? 'Pending';
+            $status = $data['status'];
+            $allowed = ['Pending' => ['Approved', 'Rejected'], 'Approved' => ['Completed']];
+            abort_unless(in_array($status, $allowed[$current] ?? [], true), 422, "A {$current} animal cannot be marked {$status}.");
+
+            $animal['status'] = $status;
+            $animal['reason'] = $status === 'Rejected' ? $data['reason'] : null;
+
+            if ($status === 'Completed') {
+                abort_unless($locked->status === 'Approved', 422, 'Approve the booking first.');
+                $animal = $this->recordService($request, $locked, $animal);
+            }
+
+            $animals[$index] = $animal;
+            $locked->forceFill(['animals' => $this->packed('animals', $animals)])->save();
+        });
+
+        $fresh = $booking->fresh('client');
+        AuditLogger::record($request->user(), 'Bookings', $data['status'] . ' animal', $fresh->booking_code, $animalId . (empty($data['reason']) ? '' : ' · ' . $data['reason']));
+
+        return response()->json(['data' => $this->present($fresh)]);
+    }
+
+    /**
+     * Medicines and lot numbers that are in stock for this booking.
+     */
+    public function medicines(Booking $booking): JsonResponse
+    {
+        $heads = $this->headsNeeded($this->animalsOf($booking));
+
+        $batches = StockBatch::query()
+            ->where('status', 'active')
+            ->where('remaining_units', '>=', $heads)
+            ->where(fn ($d) => $d->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', now()->toDateString()))
+            ->orderBy('expiry_date')
+            ->get()
+            ->groupBy('stock_item_id');
+
+        $items = StockItem::query()
+            ->whereIn('id', $batches->keys()->all())
+            ->where(fn ($q) => $q->whereNull('category')->orWhere('category', '!=', 'supply'))
+            ->orderBy('name')
+            ->get()
+            ->map(fn (StockItem $item) => [
+                ...$item->toArray(),
+                'batches' => $batches->get($item->id)->values()->toArray(),
+            ])
+            ->values();
+
+        // Prefer medicines filed under this program; show everything if none are
+        $matching = $items->filter(fn (array $i) => in_array($i['program'] ?? null, [$booking->program, 'all'], true))->values();
+
+        return response()->json([
+            'data' => $matching->isNotEmpty() ? $matching : $items,
+            'heads' => $heads,
+        ]);
+    }
+
+    /**
+     * Past treatments for one animal.
+     */
+    public function animalRecords(Booking $booking, string $animalId): JsonResponse
+    {
+        $known = array_map('strval', array_merge(
+            $this->idsOf($booking),
+            array_column($this->animalsOf($booking), 'id'),
+        ));
+        abort_unless(in_array((string) $animalId, $known, true), 404);
+
+        return response()->json([
+            'data' => ServiceRecord::where('animal_id', $animalId)->orderByDesc('service_date')->get(),
+        ]);
+    }
+
+    public static function needsMedicine(string $service): bool
+    {
+        return Str::contains(Str::lower($service), ['vaccin', 'spay', 'neuter', 'castrat']);
+    }
+
+    // One dose per head; rejected and already completed animals need none
+    private function headsNeeded(array $animals): int
+    {
+        $heads = 0;
+        foreach ($animals as $animal) {
+            if (! in_array($animal['status'] ?? 'Pending', ['Rejected', 'Completed'], true)) {
+                $heads += (int) ($animal['headCount'] ?? 1);
+            }
+        }
+
+        return max(1, $heads);
+    }
+
+    private function usableBatch(int $batchId, int $itemId, int $units): StockBatch
+    {
+        $batch = StockBatch::lockForUpdate()->find($batchId);
+
+        abort_unless($batch && (int) $batch->stock_item_id === $itemId, 422, 'That lot does not belong to the chosen medicine.');
+        abort_unless(strtolower((string) $batch->status) === 'active', 422, 'That lot is no longer active.');
+        abort_if($batch->expiry_date && Carbon::parse($batch->expiry_date)->lt(today()), 422, 'That lot has expired.');
+        abort_if($batch->remaining_units < $units, 422, "Not enough stock: {$batch->remaining_units} left, {$units} needed.");
+
+        return $batch;
+    }
+
+    // Deducts stock (if a medicine is used) and writes the service record
+    private function recordService(Request $request, Booking $booking, array $animal): array
+    {
+        $staff = $request->user()?->name ?? 'Admin';
+        $heads = (int) ($animal['headCount'] ?? 1);
+        $medicine = null;
+        $lotNo = null;
+
+        if (self::needsMedicine($booking->service)) {
+            $chosen = $animal['medicine'] ?? null;
+            abort_unless($chosen, 422, 'No medicine was chosen for this animal.');
+
+            $batch = $this->usableBatch((int) $chosen['stockBatchId'], (int) $chosen['stockItemId'], $heads);
+            $batch->decrement('remaining_units', $heads);
+            $medicine = StockItem::find($batch->stock_item_id)?->name;
+            $lotNo = $batch->lot_number;
+
+            StockLog::forceCreate([
+                'stock_item_id' => $batch->stock_item_id,
+                'stock_batch_id' => $batch->id,
+                'action' => 'used',
+                'quantity_change' => -$heads,
+                'animal_details' => trim(($animal['name'] ?? '') . ' · ' . ($animal['animal_code'] ?? $animal['id'])),
+                'owner_name' => $booking->client_name,
+                'given_by' => $staff,
+                'reason' => $booking->service . ' · ' . $booking->booking_code,
+                'logged_at' => now(),
+            ]);
+        }
+
+        ServiceRecord::forceCreate([
+            'program' => $booking->program,
+            'client_id' => $booking->client_id,
+            'animal_id' => $animal['id'],
+            'booking_id' => $booking->id,
+            'service_date' => now()->toDateString(),
+            'treatment_type' => $booking->service,
+            'vaccine_or_drug' => $medicine,
+            'batch_lot_no' => $lotNo,
+            'handled_by' => $staff,
+            'technician' => $staff,
+            'remarks' => 'Done',
+        ]);
+
+        if ($booking->program === 'c') {
+            Animal::whereKey($animal['id'])->update(['is_castrated' => true]);
+        }
+
+        $animal['completedAt'] = now()->toIso8601String();
+        $animal['completedBy'] = $staff;
+
+        // Same shape the booking page already stores
+        if ($medicine) {
+            $key = $booking->program === 'c' ? 'castrations' : 'vaccinations';
+            $animal[$key][] = [
+                'id' => $booking->id . ':' . $animal['id'],
+                'name' => $medicine,
+                'dateGiven' => now()->toDateString(),
+                'nextDue' => null,
+                'batchNo' => $lotNo,
+                'givenBy' => $staff,
+            ];
+        }
+
+        return $animal;
+    }
+
+    /**
+     * Verify a client ID (CL-2026-0001) or a pet tag (PET-2026-0001) and return their bookings and animals.
      */
     public function verifyClient(Request $request): JsonResponse
     {
@@ -235,13 +455,13 @@ class BookingController extends Controller
             return response()->json(['found' => false, 'message' => 'No client or pet found for that ID.'], 404);
         }
 
-        $this->hydrateAnimals($client->bookings);
+        $bookings = $client->bookings->map(fn (Booking $b) => $this->present($b))->values();
 
         return response()->json([
             'found' => true,
             'client' => $client,
-            'bookings' => $client->bookings,
-            'latest_booking' => $client->bookings->first(),
+            'bookings' => $bookings,
+            'latest_booking' => $bookings->first(),
         ]);
     }
 
@@ -326,9 +546,9 @@ class BookingController extends Controller
         $blocks = BookingScheduleBlock::where('schedule_date', $date)->get()->keyBy('time_slot');
         $bookingCounts = Booking::whereDate('booking_date', $date)
             ->whereNotIn('status', ['Cancelled', 'Rejected'])
-            ->selectRaw('time_slot, COUNT(*) as cnt')
-            ->groupBy('time_slot')
-            ->pluck('cnt', 'time_slot');
+            ->selectRaw('booking_hour, COUNT(*) as cnt')
+            ->groupBy('booking_hour')
+            ->pluck('cnt', 'booking_hour');
 
         $slots = collect(self::TIME_SLOTS)->map(function (string $slot) use ($blocks, $bookingCounts) {
             $block = $blocks->get($slot);
@@ -341,7 +561,7 @@ class BookingController extends Controller
                 'period' => $isMorning ? 'morning' : 'afternoon',
                 'is_open' => $isOpen,
                 'is_blocked' => ! $isOpen,
-                'booking_count' => (int) ($bookingCounts->get($slot) ?? 0),
+                'booking_count' => (int) ($bookingCounts->get(self::hourFor($slot)) ?? 0),
                 'reason' => $block?->reason,
             ];
         })->values();
@@ -354,34 +574,98 @@ class BookingController extends Controller
         ];
     }
 
-    private function hydrateAnimals(Collection $bookings): void
-    {
-        $allAnimalIds = $bookings->flatMap(fn (Booking $b) => $b->animal_ids ?? [])->unique()->values();
-        if ($allAnimalIds->isEmpty()) {
-            $bookings->each(fn (Booking $b) => $b->setAttribute('animals', collect()));
+    /* ---------- helpers (work whether or not Booking casts animals / animal_ids) ---------- */
 
-            return;
+    // "01:00 PM - 02:00 PM" -> 13
+    public static function hourFor(string $slot): int
+    {
+        if (preg_match('/^(\d{1,2}):\d{2}\s*(AM|PM)/i', $slot, $m)) {
+            return ((int) $m[1]) % 12 + (strtoupper($m[2]) === 'PM' ? 12 : 0);
         }
 
-        $animalsById = Animal::with('serviceRecords')->whereIn('id', $allAnimalIds)->get()->keyBy('id');
-        $bookings->each(function (Booking $booking) use ($animalsById) {
-            $booking->setAttribute(
-                'animals',
-                collect($booking->animal_ids ?? [])->map(fn ($id) => $animalsById->get($id))->filter()->values()
-            );
-        });
+        return 0;
     }
 
-    private function inferProgram(string $service): string
+    private function programFor(string $service): string
     {
-        $lower = mb_strtolower($service);
-        if (str_contains($lower, 'spay') || str_contains($lower, 'neuter') || str_contains($lower, 'castrat')) {
-            return 'c';
-        }
-        if (str_contains($lower, 'deworm') || str_contains($lower, 'livestock') || str_contains($lower, 'vitamin')) {
-            return 'l';
+        $s = Str::lower($service);
+
+        return match (true) {
+            Str::contains($s, ['spay', 'neuter', 'castrat']) => 'c',
+            Str::contains($s, ['deworm', 'livestock']) => 'l',
+            default => 'v',
+        };
+    }
+
+    private function decoded(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
         }
 
-        return 'v';
+        return is_array($value) ? $value : [];
+    }
+
+    private function packed(string $attribute, array $value): array|string
+    {
+        return (new Booking())->hasCast($attribute) ? $value : json_encode($value);
+    }
+
+    private function idsOf(Booking $booking): array
+    {
+        return array_values($this->decoded($booking->getAttribute('animal_ids')));
+    }
+
+    // Stored animal details; built from the animal ids when none are stored yet
+    private function animalsOf(Booking $booking): array
+    {
+        $stored = $this->decoded($booking->getAttribute('animals'));
+        if ($stored !== []) {
+            return $stored;
+        }
+
+        $ids = $this->idsOf($booking);
+
+        return $ids === [] ? [] : $this->animalSnapshots($ids);
+    }
+
+    // Booking as the frontend expects it: animals and animal_ids always arrays
+    private function present(Booking $booking): array
+    {
+        $payload = $booking->toArray();
+        $payload['animals'] = $this->animalsOf($booking);
+        $payload['animal_ids'] = $this->idsOf($booking);
+        $payload['reason'] = $payload['rejection_reason'] ?? null;
+
+        return $payload;
+    }
+
+    // One entry per animal, using the real animals table columns
+    private function animalSnapshots(array $ids): array
+    {
+        return Animal::whereIn('id', $ids)->get()->map(function (Animal $animal) {
+            $row = $animal->getAttributes();
+            $heads = max(1, (int) ($row['head_count'] ?? 1));
+
+            return [
+                'id' => (int) $row['id'],
+                'animal_code' => $row['animal_code'] ?? null,
+                'category' => $row['category'] ?? null,
+                'name' => $row['name'] ?? null,
+                'species' => $row['species'] ?? null,
+                'breed' => $row['breed'] ?? null,
+                'sex' => $row['sex'] ?? null,
+                'color' => $row['color'] ?? null,
+                'birthday' => $row['birthday'] ?? null,
+                'age' => $row['age_label'] ?? null,
+                'age_label' => $row['age_label'] ?? null,
+                'headCount' => $heads,
+                'head_count' => $heads,
+                'photo_url' => $row['photo_url'] ?? null,
+                'healthStatus' => 'Alive',
+                'status' => 'Pending',
+                'reason' => null,
+            ];
+        })->values()->all();
     }
 }

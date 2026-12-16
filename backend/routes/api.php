@@ -89,6 +89,11 @@ Route::prefix('v1')->group(function () {
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+        Route::patch('/bookings/{booking}/status', [BookingController::class, 'updateStatus']);
+Route::get('/bookings/{booking}/medicines', [BookingController::class, 'medicines']);
+Route::get('/bookings/{booking}/animals/{animalId}/records', [BookingController::class, 'animalRecords']);
+Route::patch('/bookings/{booking}/animals/{animalId}/status', [BookingController::class, 'updateAnimalStatus']);
     });
 });
 

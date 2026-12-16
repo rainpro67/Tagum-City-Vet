@@ -184,7 +184,8 @@
             <button
               type="button"
               class="bk-btn bk-btn--primary"
-              :disabled="saving"
+              :disabled="saving || !canComplete"
+              :title="canComplete ? '' : 'Complete or reject each animal first'"
               @click="completeBooking(active)"
             >
               ✓ Mark as completed
@@ -236,12 +237,12 @@
           </div>
         </div>
 
-        <div v-if="active.notes || active.rejection_reason" class="bd-extra-notes">
+        <div v-if="active.notes || reasonOf(active)" class="bd-extra-notes">
           <div v-if="active.notes" class="bd-note-chip">
             <b>Notes:</b> {{ active.notes }}
           </div>
-          <div v-if="active.rejection_reason" class="bd-note-chip is-danger">
-            <b>{{ active.status === 'Rejected' ? 'Rejection reason:' : 'Reason:' }}</b> {{ active.rejection_reason }}
+          <div v-if="reasonOf(active)" class="bd-note-chip is-danger">
+            <b>{{ active.status === 'Rejected' ? 'Rejection reason:' : 'Reason:' }}</b> {{ reasonOf(active) }}
           </div>
         </div>
       </section>
@@ -250,7 +251,7 @@
       <section class="bd-animals-sec" aria-label="Animals in this booking">
         <div class="bd-animals-head">
           <h2>Animals in this booking</h2>
-          <p>Only the animals {{ active.client?.name || 'the client' }} registered in this booking.</p>
+          <p>Only the animals {{ active.client?.name || 'the client' }} registered in this booking. Click an animal to review, approve or reject it.</p>
         </div>
 
         <!-- Pet Group Card -->
@@ -285,19 +286,26 @@
             No pets in this booking
           </div>
           <div v-else class="bd-animal-rows">
-            <div v-for="animal in petAnimals" :key="animal.id" class="bd-animal-row">
+            <div
+              v-for="animal in petAnimals"
+              :key="animal.id"
+              class="bd-animal-row is-clickable"
+              tabindex="0"
+              @click="openAnimal(animal.id)"
+              @keydown.enter.prevent="openAnimal(animal.id)"
+            >
               <div class="bd-animal-name">
                 <i aria-hidden="true">{{ initialLetter(animal.name) }}</i>
                 <strong>{{ animal.name }}</strong>
               </div>
               <div>{{ animal.species }}{{ animal.breed ? ` · ${animal.breed}` : '' }}</div>
               <div>{{ formatSex(animal.sex) }}</div>
-              <div>{{ animal.age_label || '—' }}</div>
-              <div>{{ animal.animal_code || '—' }}</div>
+              <div>{{ animal.age || '—' }}</div>
+              <div>{{ animal.animal_code || animal.id }}</div>
               <div>{{ formatLongDate(active.booking_date) }}</div>
               <div>
-                <span class="bk-pill" :class="statusPillClass(active.status)">
-                  {{ animalBookingStatusLabel(active.status) }}
+                <span class="bk-pill" :class="statusPillClass(animal.status || 'Pending')">
+                  {{ animalBookingStatusLabel(animal.status || 'Pending') }}
                 </span>
               </div>
             </div>
@@ -333,22 +341,29 @@
             No livestock in this booking
           </div>
           <div v-else class="bd-animal-rows">
-            <div v-for="animal in livestockAnimals" :key="animal.id" class="bd-animal-row">
+            <div
+              v-for="animal in livestockAnimals"
+              :key="animal.id"
+              class="bd-animal-row is-clickable"
+              tabindex="0"
+              @click="openAnimal(animal.id)"
+              @keydown.enter.prevent="openAnimal(animal.id)"
+            >
               <div class="bd-animal-name">
                 <i aria-hidden="true">{{ initialLetter(animal.name) }}</i>
                 <strong>{{ animal.name }}</strong>
               </div>
               <div>
                 {{ animal.species }}{{ animal.breed ? ` · ${animal.breed}` : '' }}
-                <span v-if="animal.head_count > 1"> ({{ animal.head_count }} heads)</span>
+                <span v-if="animal.headCount > 1"> ({{ animal.headCount }} heads)</span>
               </div>
               <div>{{ formatSex(animal.sex) }}</div>
-              <div>{{ animal.age_label || '—' }}</div>
-              <div>{{ animal.animal_code || '—' }}</div>
+              <div>{{ animal.age || '—' }}</div>
+              <div>{{ animal.animal_code || animal.id }}</div>
               <div>{{ formatLongDate(active.booking_date) }}</div>
               <div>
-                <span class="bk-pill" :class="statusPillClass(active.status)">
-                  {{ animalBookingStatusLabel(active.status) }}
+                <span class="bk-pill" :class="statusPillClass(animal.status || 'Pending')">
+                  {{ animalBookingStatusLabel(animal.status || 'Pending') }}
                 </span>
               </div>
             </div>
@@ -538,8 +553,8 @@
                 </td>
                 <td class="col-status">
                   <span class="bk-pill" :class="statusPillClass(row.status)">{{ row.status }}</span>
-                  <div v-if="row.rejection_reason && (row.status === 'Cancelled' || row.status === 'Rejected')" class="bk-reason">
-                    {{ row.rejection_reason }}
+                  <div v-if="reasonOf(row) && (row.status === 'Cancelled' || row.status === 'Rejected')" class="bk-reason">
+                    {{ reasonOf(row) }}
                   </div>
                 </td>
               </tr>
@@ -951,6 +966,20 @@
         </div>
       </div>
     </div>
+
+    <!-- ==================== APPROVAL + ANIMAL WORKFLOW DIALOGS ==================== -->
+    <ApproveBookingDialog
+      v-model="approveOpen"
+      :booking="approveTarget"
+      :saving="saving"
+      @confirm="confirmApprove"
+    />
+    <AnimalWorkflowDialogs
+      ref="animalDialogs"
+      :booking="active"
+      :saving="saving"
+      @change="onAnimalChange"
+    />
   </div>
 </template>
 
@@ -958,6 +987,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { bookingsApi, clientsApi } from '@/services/vrmsService'
 import { useUiStore } from '@/stores/ui'
+// Adjust these two paths to wherever the dialogs live in your project
+import ApproveBookingDialog from '@/components/bookings/ApproveBookingDialog.vue'
+import AnimalWorkflowDialogs from '@/components/bookings/AnimalWorkflowDialogs.vue'
 
 const ui = useUiStore()
 
@@ -1007,6 +1039,11 @@ const statusDoneModal = reactive({
   title: '',
   message: '',
 })
+
+// Approval (medicine + lot, or plain confirm) and per-animal dialogs
+const approveOpen = ref(false)
+const approveTarget = ref(null)
+const animalDialogs = ref(null)
 
 const rejectReasonOptions = ['Slot unavailable', 'Incomplete info', 'Duplicate', 'Other']
 
@@ -1073,6 +1110,15 @@ const allScheduleOpen = computed(() => scheduleSlots.value.length > 0 && schedul
 const petAnimals = computed(() => (active.value?.animals || []).filter((a) => a.category !== 'livestock'))
 const livestockAnimals = computed(() => (active.value?.animals || []).filter((a) => a.category === 'livestock'))
 
+// A booking can be completed once every animal is Completed or Rejected
+// and at least one is Completed (same rule the server enforces)
+const canComplete = computed(() => {
+  const list = active.value?.animals || []
+  if (!list.length) return true
+  const s = list.map((a) => a.status || 'Pending')
+  return !s.some((x) => x === 'Pending' || x === 'Approved') && s.includes('Completed')
+})
+
 function initialLetter(name) {
   return String(name || '?').trim().charAt(0).toUpperCase() || '?'
 }
@@ -1094,6 +1140,11 @@ function statusPillClass(status) {
   if (status === 'Completed') return 'is-completed'
   if (status === 'Rejected') return 'is-rejected'
   return 'is-cancelled'
+}
+
+// The server stores the booking's reason in `reason`; older code read `rejection_reason`
+function reasonOf(b) {
+  return b?.rejection_reason || b?.reason || ''
 }
 
 function animalCount(row) {
@@ -1238,14 +1289,23 @@ async function confirmReasonStatus() {
   await updateBookingStatus(reasonTarget.value, reasonMode.value, reason)
 }
 
-async function approveBooking(row) {
-  const updated = await updateBookingStatus(row, 'Approved')
-  if (updated) {
-    const clientName = updated.client?.name || 'The client'
-    statusDoneModal.title = 'Booking approved'
-    statusDoneModal.message = `${clientName}'s booking is now approved. After the visit, tap "Mark as completed".`
-    statusDoneModal.open = true
-  }
+// Opens the approval dialog: medicine + lot for Vaccination/Castration, plain confirm otherwise
+function approveBooking(row) {
+  // The Check Client ID list has no client relation on its bookings
+  approveTarget.value = row.client ? row : { ...row, client: verifyResult.value?.client }
+  approveOpen.value = true
+}
+
+async function confirmApprove(medicine) {
+  const row = approveTarget.value
+  if (!row) return
+  const updated = await updateBookingStatus(row, 'Approved', null, medicine)
+  if (!updated) return
+  approveOpen.value = false
+  const clientName = updated.client?.name || row.client?.name || 'The client'
+  statusDoneModal.title = 'Booking approved'
+  statusDoneModal.message = `${clientName}'s booking is now approved. After the visit, tap "Mark as completed".`
+  statusDoneModal.open = true
 }
 
 async function completeBooking(row) {
@@ -1258,10 +1318,11 @@ async function completeBooking(row) {
   }
 }
 
-async function updateBookingStatus(row, status, reason = null) {
+// `extra` carries stock_item_id / stock_batch_id when approving a medicine service
+async function updateBookingStatus(row, status, reason = null, extra = {}) {
   saving.value = true
   try {
-    const res = await bookingsApi.updateStatus(row.id, { status, rejection_reason: reason })
+    const res = await bookingsApi.updateStatus(row.id, { status, rejection_reason: reason, ...extra })
     const updatedBooking = res.data
     reasonModalOpen.value = false
 
@@ -1287,6 +1348,28 @@ async function updateBookingStatus(row, status, reason = null) {
 
 function promptRejectOrCancel(row, status) {
   openReasonModal(row, status)
+}
+
+/* ---------- Animal approve / reject / complete ---------- */
+function openAnimal(animalId) {
+  animalDialogs.value?.open(animalId)
+}
+
+async function onAnimalChange({ animalId, status, reason }) {
+  if (!active.value) return
+  saving.value = true
+  try {
+    const res = await bookingsApi.updateAnimalStatus(active.value.id, animalId, { status, reason })
+    const updatedBooking = res.data
+    active.value = updatedBooking
+    rows.value = rows.value.map((r) => (r.id === updatedBooking.id ? updatedBooking : r))
+    animalDialogs.value?.done()
+    ui.toast(`Animal ${status.toLowerCase()}.`)
+  } catch (err) {
+    ui.toast(err?.response?.data?.message || 'Unable to update animal.', 'negative')
+  } finally {
+    saving.value = false
+  }
 }
 
 /* ---------- New Booking ---------- */
@@ -3021,6 +3104,18 @@ onBeforeUnmount(() => {
   padding-bottom: 12px;
   font-size: 13px;
   color: #1f2d25;
+}
+
+.bd-animal-row.is-clickable {
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bd-animal-row.is-clickable:hover,
+.bd-animal-row.is-clickable:focus-visible {
+  background: #eef7f1;
+  border-color: #74b28d;
+  outline: none;
 }
 
 .bd-animal-name {
