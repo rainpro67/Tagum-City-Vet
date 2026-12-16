@@ -46,4 +46,21 @@ class Animal extends Model
     {
         return $this->hasMany(ServiceRecord::class);
     }
+
+    public function getPhotoUrlAttribute(?string $value): ?string
+    {
+        if (! $value) {
+            return null;
+        }
+        if (
+            str_starts_with($value, 'http://')
+            || str_starts_with($value, 'https://')
+            || str_starts_with($value, '/api/')
+            || str_starts_with($value, 'data:')
+        ) {
+            return $value;
+        }
+
+        return "/api/v1/animals/{$this->id}/photo";
+    }
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="vrms-fit" :style="fitStyle">
-    <div class="vrms-shell" :class="{ 'shell-dashboard': route.name === 'dashboard' || route.name === 'incidents' }">
-      <div class="vrms-row" :class="{ 'dashboard-row': route.name === 'dashboard' || route.name === 'incidents' }">
+    <div class="vrms-shell" :class="{ 'shell-dashboard': route.name === 'dashboard' }">
+      <div class="vrms-row" :class="{ 'dashboard-row': route.name === 'dashboard' }">
         <aside id="sb" class="sb no-print" :class="{ mini: mini || compact }">
           <button
             v-if="!compact"
@@ -92,7 +92,7 @@
           <a id="lo" class="lo" href="#" @click.prevent="openLogout">⇥ Logout</a>
         </aside>
 
-        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map', 'ct-incidents': route.name === 'incidents' }">
+        <div class="ct" :class="{ 'ct-dashboard': route.name === 'dashboard' || route.name === 'heat-map', 'ct-incidents': route.name === 'incidents' || route.name === 'bookings' || route.name === 'events' || route.name === 'clients' || route.name === 'reports' }">
           <q-layout view="lHh Lpr lFf" style="min-height: 100%">
             <q-page-container>
               <router-view />
@@ -148,7 +148,7 @@ function fit () {
   if (typeof window === 'undefined') return
   const W = window.innerWidth
   const H = window.innerHeight
-  const responsivePage = ['dashboard', 'heat-map', 'incidents'].includes(route.name)
+  const responsivePage = ['dashboard', 'heat-map', 'incidents', 'bookings', 'events', 'clients', 'reports'].includes(route.name)
   const k = FIT_TO_SCREEN && !responsivePage ? Math.min(W / FIT.w, H / FIT.h) : 1
   box.k = k
   box.w = W / k
@@ -312,8 +312,8 @@ onBeforeUnmount(() => {
 /* ===== page area ===== */
 .ct{flex:1;min-width:0;padding:22px 28px 40px}
 .ct.ct-dashboard{box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:32px 22px 12px 18px}
-.ct.ct-incidents{box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:24px 28px 18px}
-@media(max-width:1100px){.vrms-shell.shell-dashboard{overflow-y:auto}.vrms-row.dashboard-row{height:max-content;min-height:100%}.ct.ct-dashboard,.ct.ct-incidents{height:auto;min-height:100%;overflow:visible;padding:16px 18px 24px}}
+.ct.ct-incidents{box-sizing:border-box;min-height:var(--vrms-vh,100vh);padding:18px 24px 16px}
+@media(max-width:1100px){.vrms-shell.shell-dashboard{overflow-y:auto}.vrms-row.dashboard-row{height:max-content;min-height:100%}.ct.ct-dashboard,.ct.ct-incidents{height:auto;min-height:100%;overflow:visible;padding:16px 18px 20px}}
 
 /* ===== logout confirmation ===== */
 .lgo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(16,40,28,.45);padding:16px}
@@ -326,4 +326,22 @@ onBeforeUnmount(() => {
 .lgo-bt button.ok{background:#0d7a3a;border-color:#0d7a3a;color:#fff}
 .lgo-bt button:hover{filter:brightness(.96)}
 .lgo-bt button:focus-visible{outline:2px solid #136c3a;outline-offset:2px}
+
+@media print {
+  html, body, #q-app, .vrms-fit, .vrms-shell, .vrms-row, .ct, .q-layout, .q-page-container, .q-page {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    display: block !important;
+  }
+  .sb, .lgo {
+    display: none !important;
+  }
+}
 </style>

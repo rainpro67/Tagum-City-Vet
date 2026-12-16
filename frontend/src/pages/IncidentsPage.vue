@@ -263,15 +263,26 @@
       <div class="inc-showing">
         Showing <b>{{ rows.length }}</b> of <b>{{ meta.total }}</b>
       </div>
-      <button
-        v-if="meta.has_more"
-        type="button"
-        class="inc-btn inc-btn--primary"
-        :disabled="loading"
-        @click="showMore"
-      >
-        {{ loading ? 'Loading…' : `Show ${Math.min(10, meta.total - rows.length)} more` }}
-      </button>
+      <div class="inc-footer-actions">
+        <button
+          v-if="limit > 10 && rows.length > 10"
+          type="button"
+          class="inc-btn inc-btn--outline"
+          :disabled="loading"
+          @click="showLess"
+        >
+          Show less
+        </button>
+        <button
+          v-if="meta.has_more"
+          type="button"
+          class="inc-btn inc-btn--primary"
+          :disabled="loading"
+          @click="showMore"
+        >
+          {{ loading ? 'Loading…' : `Show ${Math.min(10, meta.total - rows.length)} more` }}
+        </button>
+      </div>
     </footer>
 
     <!-- Official Paper Print Sheet (visible only when printing / exporting PDF) -->
@@ -975,7 +986,6 @@ function clearSearch() {
 
 function selectStatus(status) {
   filters.status = status
-  draftFilters.status = status
   reloadFromStart()
 }
 
@@ -1030,6 +1040,11 @@ function resetFilters() {
 
 function showMore() {
   limit.value += 10
+  load()
+}
+
+function showLess() {
+  limit.value = 10
   load()
 }
 
@@ -1270,8 +1285,8 @@ onBeforeUnmount(() => {
   --inc-line: #dce5df;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  height: calc(var(--vrms-vh, 100vh) - 34px);
+  min-height: 480px;
   color: var(--inc-ink);
   font-family: Figtree, Poppins, system-ui, sans-serif;
 }
@@ -1281,8 +1296,8 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 20px;
-  margin-bottom: 14px;
+  gap: 10px 20px;
+  margin-bottom: 10px;
 }
 
 .inc-title-bar {
@@ -1290,12 +1305,12 @@ onBeforeUnmount(() => {
   height: 3px;
   border-radius: 99px;
   background: #8b5cf6;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 
 .inc-head h1 {
   margin: 0;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.025em;
@@ -1563,7 +1578,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .inc-kpi {
@@ -1573,8 +1588,8 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: center;
   text-align: left;
-  min-height: 82px;
-  padding: 14px 18px;
+  min-height: 68px;
+  padding: 10px 16px;
   border-radius: 14px;
   border: 1px solid var(--inc-line);
   background: #fff;
@@ -1606,8 +1621,8 @@ onBeforeUnmount(() => {
 }
 
 .inc-kpi strong {
-  margin-top: 4px;
-  font-size: 28px;
+  margin-top: 2px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.05;
   color: #14231a;
@@ -1719,7 +1734,7 @@ onBeforeUnmount(() => {
 }
 
 .inc-count-bar {
-  margin: 10px 0 8px;
+  margin: 8px 0 6px;
   font-size: 12.5px;
   color: var(--inc-mut);
 }
@@ -1730,7 +1745,7 @@ onBeforeUnmount(() => {
 }
 
 .inc-error {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   padding: 10px 14px;
   border: 1px solid #f0c3bf;
   border-radius: 10px;
@@ -1741,8 +1756,8 @@ onBeforeUnmount(() => {
 
 /* Table Card */
 .inc-table-card {
-  flex: 1 1 auto;
-  min-height: 240px;
+  flex: 1 1 0%;
+  min-height: 170px;
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -1753,7 +1768,7 @@ onBeforeUnmount(() => {
 }
 
 .inc-table-scroll {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
@@ -1791,13 +1806,13 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: left;
-  padding: 13px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid #d1e2d7;
   white-space: nowrap;
 }
 
 .inc-table tbody td {
-  padding: 13px 14px;
+  padding: 9px 14px;
   border-bottom: 1px solid #edf2ee;
   vertical-align: middle;
   color: #1f2d25;
@@ -1929,10 +1944,18 @@ onBeforeUnmount(() => {
 /* Footer */
 .inc-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
+  padding-top: 10px;
+  flex: none;
+}
+
+.inc-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .inc-showing {
@@ -2723,17 +2746,21 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1100px), (max-height: 540px) {
   .incidents-page {
     height: auto;
-  }
-
-  .inc-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
   }
 
   .inc-table-card {
-    max-height: 540px;
+    flex: none;
+    max-height: 480px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .inc-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

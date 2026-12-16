@@ -32,14 +32,18 @@ export const bookingsApi = {
   verifyClient: (clientCode) => api.get('/bookings/verify-client', { params: { client_code: clientCode } }).then(r => r.data),
   schedule: (date) => api.get('/bookings/schedule', { params: { date } }).then(r => r.data),
   toggleSchedule: (payload) => api.post('/bookings/schedule', payload).then(r => r.data),
+  saveScheduleBatch: (payload) => api.post('/bookings/schedule/batch', payload).then(r => r.data),
 }
 
 export const eventsApi = {
   list: (params) => api.get('/events', { params }).then(r => r.data),
+  verifyClient: (clientCode) => api.get('/events/verify-client', { params: { client_code: clientCode } }).then(r => r.data),
   create: (payload) => api.post('/events', payload).then(r => r.data),
+  startEvent: (id) => api.post(`/events/${id}/start`).then(r => r.data),
   update: (id, payload) => api.patch(`/events/${id}`, payload).then(r => r.data),
+  endEvent: (id) => api.post(`/events/${id}/end`).then(r => r.data),
   remove: (id) => api.delete(`/events/${id}`).then(r => r.data),
-  registrations: (eventId) => api.get(`/events/${eventId}/registrations`).then(r => r.data),
+  registrations: (eventId, params) => api.get(`/events/${eventId}/registrations`, { params }).then(r => r.data),
   addRegistration: (eventId, payload) => api.post(`/events/${eventId}/registrations`, payload).then(r => r.data),
   updateRegistration: (eventId, regId, payload) => api.patch(`/events/${eventId}/registrations/${regId}`, payload).then(r => r.data),
 }
@@ -57,7 +61,14 @@ export const clientsApi = {
   create: (payload) => api.post('/clients', payload).then(r => r.data),
   update: (id, payload) => api.patch(`/clients/${id}`, payload).then(r => r.data),
   remove: (id) => api.delete(`/clients/${id}`).then(r => r.data),
-  addAnimal: (clientId, payload) => api.post(`/clients/${clientId}/animals`, payload).then(r => r.data),
+  addAnimal: (clientId, payload) => {
+    if (payload instanceof FormData) {
+      return api.post(`/clients/${clientId}/animals`, payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }).then(r => r.data)
+    }
+    return api.post(`/clients/${clientId}/animals`, payload).then(r => r.data)
+  },
   approveAnimal: (animalId) => api.post(`/animals/${animalId}/approve`).then(r => r.data),
   rejectAnimal: (animalId, reason) => api.post(`/animals/${animalId}/reject`, { reason }).then(r => r.data),
   addClinicalRecord: (clientId, payload) => api.post(`/clients/${clientId}/clinical-records`, payload).then(r => r.data),
