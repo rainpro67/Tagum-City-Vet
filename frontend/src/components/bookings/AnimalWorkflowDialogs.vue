@@ -136,13 +136,7 @@ const chip = ref(chips[0])
 const other = ref('')
 const qr = ref('')
 
-// The QR holds only the animal ID, which "Check Client ID" can look up
-watch(animalId, async (id) => {
-  qr.value = ''
-  if (!id) return
-  const url = await QRCode.toDataURL(id, { width: 240, margin: 1 })
-  if (animalId.value === id) qr.value = url
-})
+
 
 const titles = {
   Approved: 'Approve this animal?',
@@ -151,6 +145,15 @@ const titles = {
 }
 
 const animal = computed(() => (props.booking?.animals || []).find((a) => a.id === animalId.value) || null)
+watch(() => animal.value?.animal_code || animal.value?.id, async (code) => {
+  qr.value = ''
+  if (code === undefined || code === null || code === '') return
+  try {
+    qr.value = await QRCode.toDataURL(String(code), { width: 240, margin: 1 })
+  } catch {
+    qr.value = ''
+  }
+})
 const status = computed(() => animal.value?.status || 'Pending')
 const open_ = computed(() => ['Pending', 'Approved'].includes(props.booking?.status))
 const fields = computed(() => [

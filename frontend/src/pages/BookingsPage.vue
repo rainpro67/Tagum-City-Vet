@@ -30,19 +30,9 @@
         <div class="verify-form">
           <label class="verify-label" for="verify-id-input">CLIENT OR PET ID</label>
           <div class="verify-input-row">
-            <input
-              id="verify-id-input"
-              v-model="verifyQuery"
-              type="text"
-              placeholder="CL-2026-0002"
-              @keyup.enter="lookupClient"
-            >
-            <button
-              type="button"
-              class="bk-btn bk-btn--primary"
-              :disabled="verifyLoading"
-              @click="lookupClient"
-            >
+            <input id="verify-id-input" v-model="verifyQuery" type="text" placeholder="CL-2026-0002"
+              @keyup.enter="lookupClient">
+            <button type="button" class="bk-btn bk-btn--primary" :disabled="verifyLoading" @click="lookupClient">
               {{ verifyLoading ? 'Checking…' : 'Verify' }}
             </button>
           </div>
@@ -69,7 +59,8 @@
             <div>
               <div class="verify-client-name">{{ verifyResult.client.name }}</div>
               <div class="verify-client-meta">
-                {{ verifyResult.client.client_code }} · {{ verifyResult.client.contact || 'No contact' }} · Brgy. {{ verifyResult.client.barangay }}
+                {{ verifyResult.client.client_code }} · {{ verifyResult.client.contact || 'No contact' }} · Brgy. {{
+                  verifyResult.client.barangay }}
               </div>
             </div>
             <span class="bk-pill is-approved">Verified Client</span>
@@ -102,27 +93,12 @@
                   </div>
                 </div>
                 <div class="verify-booking-actions">
-                  <button
-                    v-if="b.status === 'Pending'"
-                    type="button"
-                    class="bk-btn bk-btn--primary bk-btn--sm"
-                    :disabled="saving"
-                    @click="approveBooking(b)"
-                  >Approve</button>
-                  <button
-                    v-if="b.status === 'Approved'"
-                    type="button"
-                    class="bk-btn bk-btn--primary bk-btn--sm"
-                    :disabled="saving"
-                    @click="completeBooking(b)"
-                  >Mark completed</button>
-                  <button
-                    v-if="b.status === 'Pending'"
-                    type="button"
-                    class="bk-btn bk-btn--danger-outline bk-btn--sm"
-                    :disabled="saving"
-                    @click="promptRejectOrCancel(b, 'Rejected')"
-                  >Reject</button>
+                  <button v-if="b.status === 'Pending'" type="button" class="bk-btn bk-btn--primary bk-btn--sm"
+                    :disabled="saving" @click="approveBooking(b)">Approve</button>
+                  <button v-if="b.status === 'Approved'" type="button" class="bk-btn bk-btn--primary bk-btn--sm"
+                    :disabled="saving" @click="completeBooking(b)">Mark completed</button>
+                  <button v-if="b.status === 'Pending'" type="button" class="bk-btn bk-btn--danger-outline bk-btn--sm"
+                    :disabled="saving" @click="promptRejectOrCancel(b, 'Rejected')">Reject</button>
                 </div>
               </div>
             </div>
@@ -155,39 +131,21 @@
             ← Back to bookings
           </button>
           <template v-if="active.status === 'Pending'">
-            <button
-              type="button"
-              class="bk-btn bk-btn--danger"
-              :disabled="saving"
-              @click="openReasonModal(active, 'Rejected')"
-            >
+            <button type="button" class="bk-btn bk-btn--danger" :disabled="saving"
+              @click="openReasonModal(active, 'Rejected')">
               ✕ Reject
             </button>
-            <button
-              type="button"
-              class="bk-btn bk-btn--primary"
-              :disabled="saving"
-              @click="approveBooking(active)"
-            >
+            <button type="button" class="bk-btn bk-btn--primary" :disabled="saving" @click="approveBooking(active)">
               ✓ Approve
             </button>
           </template>
           <template v-else-if="active.status === 'Approved'">
-            <button
-              type="button"
-              class="bk-btn bk-btn--danger-outline"
-              :disabled="saving"
-              @click="openReasonModal(active, 'Cancelled')"
-            >
+            <button type="button" class="bk-btn bk-btn--danger-outline" :disabled="saving"
+              @click="openReasonModal(active, 'Cancelled')">
               Cancel booking
             </button>
-            <button
-              type="button"
-              class="bk-btn bk-btn--primary"
-              :disabled="saving || !canComplete"
-              :title="canComplete ? '' : 'Complete or reject each animal first'"
-              @click="completeBooking(active)"
-            >
+            <button type="button" class="bk-btn bk-btn--primary" :disabled="saving || !canComplete"
+              :title="canComplete ? '' : 'Complete or reject each animal first'" @click="completeBooking(active)">
               ✓ Mark as completed
             </button>
           </template>
@@ -251,7 +209,9 @@
       <section class="bd-animals-sec" aria-label="Animals in this booking">
         <div class="bd-animals-head">
           <h2>Animals in this booking</h2>
-          <p>Only the animals {{ active.client?.name || 'the client' }} registered in this booking. Click an animal to review, approve or reject it.</p>
+          <p>Only the animals {{ active.client?.name || 'the client' }} registered in this booking. Click an animal to
+            review,
+            approve or reject it.</p>
         </div>
 
         <!-- Pet Group Card -->
@@ -263,7 +223,8 @@
                 <ellipse cx="9.8" cy="6.8" rx="1.8" ry="2.3" />
                 <ellipse cx="14.2" cy="6.8" rx="1.8" ry="2.3" />
                 <ellipse cx="17.8" cy="11.2" rx="1.8" ry="2.3" />
-                <path d="M12 11.5c-2.7 0-5 2.8-5 5.1 0 1.5 1.1 2.4 2.5 2.4.9 0 1.6-.4 2.5-.4s1.6.4 2.5.4c1.4 0 2.5-.9 2.5-2.4 0-2.3-2.3-5.1-5-5.1z" />
+                <path
+                  d="M12 11.5c-2.7 0-5 2.8-5 5.1 0 1.5 1.1 2.4 2.5 2.4.9 0 1.6-.4 2.5-.4s1.6.4 2.5.4c1.4 0 2.5-.9 2.5-2.4 0-2.3-2.3-5.1-5-5.1z" />
               </svg>
             </div>
             <div>
@@ -286,14 +247,8 @@
             No pets in this booking
           </div>
           <div v-else class="bd-animal-rows">
-            <div
-              v-for="animal in petAnimals"
-              :key="animal.id"
-              class="bd-animal-row is-clickable"
-              tabindex="0"
-              @click="openAnimal(animal.id)"
-              @keydown.enter.prevent="openAnimal(animal.id)"
-            >
+            <div v-for="animal in petAnimals" :key="animal.id" class="bd-animal-row is-clickable" tabindex="0"
+              @click="openAnimal(animal.id)" @keydown.enter.prevent="openAnimal(animal.id)">
               <div class="bd-animal-name">
                 <i aria-hidden="true">{{ initialLetter(animal.name) }}</i>
                 <strong>{{ animal.name }}</strong>
@@ -341,14 +296,8 @@
             No livestock in this booking
           </div>
           <div v-else class="bd-animal-rows">
-            <div
-              v-for="animal in livestockAnimals"
-              :key="animal.id"
-              class="bd-animal-row is-clickable"
-              tabindex="0"
-              @click="openAnimal(animal.id)"
-              @keydown.enter.prevent="openAnimal(animal.id)"
-            >
+            <div v-for="animal in livestockAnimals" :key="animal.id" class="bd-animal-row is-clickable" tabindex="0"
+              @click="openAnimal(animal.id)" @keydown.enter.prevent="openAnimal(animal.id)">
               <div class="bd-animal-name">
                 <i aria-hidden="true">{{ initialLetter(animal.name) }}</i>
                 <strong>{{ animal.name }}</strong>
@@ -381,9 +330,11 @@
             <h1>Bookings</h1>
             <span class="bk-pending-badge">{{ pendingCount }} pending approval</span>
           </div>
-          <p class="bk-sub">See who booked a visit, when they are coming, and what for. Click a name to review the booking.</p>
+          <p class="bk-sub">See who booked a visit, when they are coming, and what for. Click a name to review the
+            booking.</p>
           <p class="bk-sec-sub">
-            Office hours 8:00 AM – 5:00 PM · 1 hour per booking · Time slots stay locked until you turn them on in Manage Schedule
+            Office hours 8:00 AM – 5:00 PM · 1 hour per booking · Time slots stay locked until you turn them on in
+            Manage Schedule
           </p>
         </div>
 
@@ -410,31 +361,15 @@
               <circle cx="8.5" cy="8.5" r="5.5" />
               <path d="M12.8 12.8 17 17" />
             </svg>
-            <input
-              v-model="filters.q"
-              type="text"
-              placeholder="Search name, service, place, status, date..."
-              aria-label="Search bookings"
-              @input="debouncedLoad"
-            >
-            <button
-              v-if="filters.q"
-              type="button"
-              class="bk-clear-q"
-              aria-label="Clear search"
-              @click="clearSearch"
-            >×</button>
+            <input v-model="filters.q" type="text" placeholder="Search name, service, place, status, date..."
+              aria-label="Search bookings" @input="debouncedLoad">
+            <button v-if="filters.q" type="button" class="bk-clear-q" aria-label="Clear search"
+              @click="clearSearch">×</button>
           </label>
 
           <div class="bk-filter-wrap" ref="filterWrap">
-            <button
-              type="button"
-              class="bk-filter-btn"
-              :class="{ 'is-active': filterOpen || hasActiveFilter }"
-              aria-label="Filter bookings"
-              :aria-expanded="String(filterOpen)"
-              @click.stop="filterOpen = !filterOpen"
-            >
+            <button type="button" class="bk-filter-btn" :class="{ 'is-active': filterOpen || hasActiveFilter }"
+              aria-label="Filter bookings" :aria-expanded="String(filterOpen)" @click.stop="filterOpen = !filterOpen">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M3 5.5h14M5.5 10h9M8 14.5h4" />
               </svg>
@@ -493,14 +428,8 @@
             <input v-model="filters.from" type="date" aria-label="From date" @change="loadAfterModelUpdate">
             <span class="bk-date-sep">to</span>
             <input v-model="filters.to" type="date" aria-label="To date" @change="loadAfterModelUpdate">
-            <button
-              v-if="filters.from || filters.to"
-              type="button"
-              class="bk-date-reset"
-              title="Clear date filter"
-              aria-label="Clear date range"
-              @click="clearDates"
-            >×</button>
+            <button v-if="filters.from || filters.to" type="button" class="bk-date-reset" title="Clear date filter"
+              aria-label="Clear date range" @click="clearDates">×</button>
           </div>
 
           <button type="button" class="bk-btn bk-btn--primary" @click="openSchedule()">
@@ -532,15 +461,8 @@
               <tr v-else-if="rows.length === 0">
                 <td colspan="6" class="bk-empty">No bookings match your current filters.</td>
               </tr>
-              <tr
-                v-for="row in rows"
-                :key="row.id"
-                class="bk-row"
-                :class="{ 'is-pending': row.status === 'Pending' }"
-                tabindex="0"
-                @click="openBooking(row)"
-                @keydown.enter.prevent="openBooking(row)"
-              >
+              <tr v-for="row in pagedRows" :key="row.id" class="bk-row" :class="{ 'is-pending': row.status === 'Pending' }"
+                tabindex="0" @click="openBooking(row)" @keydown.enter.prevent="openBooking(row)">
                 <td class="col-client">
                   <span class="bk-client-name">{{ row.client?.name || '—' }}</span>
                 </td>
@@ -553,7 +475,8 @@
                 </td>
                 <td class="col-status">
                   <span class="bk-pill" :class="statusPillClass(row.status)">{{ row.status }}</span>
-                  <div v-if="reasonOf(row) && (row.status === 'Cancelled' || row.status === 'Rejected')" class="bk-reason">
+                  <div v-if="reasonOf(row) && (row.status === 'Cancelled' || row.status === 'Rejected')"
+                    class="bk-reason">
                     {{ reasonOf(row) }}
                   </div>
                 </td>
@@ -561,45 +484,24 @@
             </tbody>
           </table>
         </div>
+        <div class="bk-pager">
+        <span>Records per page:</span>
+        <select v-model.number="perPage" aria-label="Records per page" @change="page = 1">
+          <option v-for="n in perPageOptions" :key="n" :value="n">{{ n === 0 ? 'All' : n }}</option>
+        </select>
+        <span class="bk-pager-range">{{ rangeText }}</span>
+        <button type="button" class="bk-pager-btn" :disabled="page <= 1" aria-label="Previous page" @click="page--">‹</button>
+        <button type="button" class="bk-pager-btn" :disabled="page >= totalPages" aria-label="Next page" @click="page++">›</button>
+      </div>
       </section>
 
       <!-- Footer Pagination -->
-      <footer class="bk-footer">
-        <div class="bk-showing">
-          Showing <b>{{ rows.length }}</b> of <b>{{ meta.total }}</b>
-        </div>
-        <div class="bk-footer-actions">
-          <button
-            v-if="limit > 10 && rows.length > 10"
-            type="button"
-            class="bk-btn bk-btn--outline"
-            :disabled="loading"
-            @click="showLess"
-          >
-            Show less
-          </button>
-          <button
-            v-if="meta.has_more"
-            type="button"
-            class="bk-btn bk-btn--primary"
-            :disabled="loading"
-            @click="showMore"
-          >
-            {{ loading ? 'Loading…' : `Show ${Math.min(10, meta.total - rows.length)} more` }}
-          </button>
-        </div>
-      </footer>
+
     </template>
 
     <!-- ==================== REJECT / CANCEL CONFIRMATION MODAL ==================== -->
-    <div
-      v-if="reasonModalOpen && reasonTarget"
-      class="bk-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="`${reasonMode === 'Rejected' ? 'Reject' : 'Cancel'} booking`"
-      @click.self="reasonModalOpen = false"
-    >
+    <div v-if="reasonModalOpen && reasonTarget" class="bk-modal-backdrop" role="dialog" aria-modal="true"
+      :aria-label="`${reasonMode === 'Rejected' ? 'Reject' : 'Cancel'} booking`" @click.self="reasonModalOpen = false">
       <div class="bk-modal bk-modal--decision">
         <div class="dec-icon is-danger" aria-hidden="true">×</div>
         <h3 class="dec-title is-danger">
@@ -616,41 +518,26 @@
         <div class="dec-summary">
           <strong>{{ reasonTarget.client?.name || 'Client' }}</strong>
           <span>
-            {{ reasonTarget.client?.client_code || reasonTarget.booking_code }} · {{ reasonTarget.service }} · {{ formatTimeRange(reasonTarget.time_slot) }}
+            {{ reasonTarget.client?.client_code || reasonTarget.booking_code }} · {{ reasonTarget.service }} · {{
+              formatTimeRange(reasonTarget.time_slot) }}
           </span>
         </div>
 
         <div class="dec-reason-sec">
           <label>{{ reasonMode === 'Rejected' ? 'REASON FOR REJECTING' : 'REASON FOR CANCELLING' }}</label>
           <div class="dec-pills">
-            <button
-              v-for="opt in rejectReasonOptions"
-              :key="opt"
-              type="button"
-              class="dec-pill"
-              :class="{ active: selectedReasonChip === opt }"
-              @click="selectReasonChip(opt)"
-            >
+            <button v-for="opt in rejectReasonOptions" :key="opt" type="button" class="dec-pill"
+              :class="{ active: selectedReasonChip === opt }" @click="selectReasonChip(opt)">
               {{ opt }}
             </button>
           </div>
-          <input
-            v-if="selectedReasonChip === 'Other'"
-            v-model="customReasonInput"
-            type="text"
-            class="dec-custom-input"
-            placeholder="Type your reason..."
-          >
+          <input v-if="selectedReasonChip === 'Other'" v-model="customReasonInput" type="text" class="dec-custom-input"
+            placeholder="Type your reason...">
         </div>
 
         <div class="dec-footer">
           <button type="button" class="bk-btn bk-btn--outline" @click="reasonModalOpen = false">Cancel</button>
-          <button
-            type="button"
-            class="bk-btn bk-btn--danger"
-            :disabled="saving"
-            @click="confirmReasonStatus"
-          >
+          <button type="button" class="bk-btn bk-btn--danger" :disabled="saving" @click="confirmReasonStatus">
             {{ saving ? 'Saving…' : (reasonMode === 'Rejected' ? 'Reject' : 'Confirm cancel') }}
           </button>
         </div>
@@ -658,14 +545,8 @@
     </div>
 
     <!-- ==================== BOOKING STATUS CONFIRMED MODAL ==================== -->
-    <div
-      v-if="statusDoneModal.open"
-      class="bk-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Booking updated"
-      @click.self="statusDoneModal.open = false"
-    >
+    <div v-if="statusDoneModal.open" class="bk-modal-backdrop" role="dialog" aria-modal="true"
+      aria-label="Booking updated" @click.self="statusDoneModal.open = false">
       <div class="bk-modal bk-modal--confirmed">
         <div class="dec-icon is-success" aria-hidden="true">✓</div>
         <h3 class="dec-title is-success">{{ statusDoneModal.title }}</h3>
@@ -677,14 +558,8 @@
     </div>
 
     <!-- ==================== NEW BOOKING MODAL ==================== -->
-    <div
-      v-if="newOpen"
-      class="bk-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="New Booking"
-      @click.self="newOpen = false"
-    >
+    <div v-if="newOpen" class="bk-modal-backdrop" role="dialog" aria-modal="true" aria-label="New Booking"
+      @click.self="newOpen = false">
       <div class="bk-modal">
         <div class="bm-head">
           <div>
@@ -725,17 +600,9 @@
                 This client has no registered animals yet.
               </div>
               <div v-else class="nb-animals-list">
-                <label
-                  v-for="a in selectedClientAnimals"
-                  :key="a.id"
-                  class="nb-animal-opt"
-                  :class="{ selected: newForm.animal_ids.includes(a.id) }"
-                >
-                  <input
-                    v-model="newForm.animal_ids"
-                    type="checkbox"
-                    :value="a.id"
-                  >
+                <label v-for="a in selectedClientAnimals" :key="a.id" class="nb-animal-opt"
+                  :class="{ selected: newForm.animal_ids.includes(a.id) }">
+                  <input v-model="newForm.animal_ids" type="checkbox" :value="a.id">
                   <span>{{ a.name }} · {{ a.species }}</span>
                 </label>
               </div>
@@ -757,7 +624,8 @@
 
             <div class="bm-field">
               <label for="nb-time">Time <span>*</span></label>
-              <select id="nb-time" v-model="newForm.time_slot" :disabled="!newForm.booking_date || !openSlotsForNewDate.length">
+              <select id="nb-time" v-model="newForm.time_slot"
+                :disabled="!newForm.booking_date || !openSlotsForNewDate.length">
                 <option value="">
                   {{
                     !newForm.booking_date
@@ -780,19 +648,15 @@
 
             <div class="bm-field">
               <label for="nb-notes">Notes</label>
-              <textarea
-                id="nb-notes"
-                v-model="newForm.notes"
-                rows="3"
-                placeholder="Anything the vet should know (optional)"
-              ></textarea>
+              <textarea id="nb-notes" v-model="newForm.notes" rows="3"
+                placeholder="Anything the vet should know (optional)"></textarea>
             </div>
           </div>
 
           <div class="bm-footer">
             <button type="button" class="bk-btn bk-btn--outline" @click="newOpen = false">Cancel</button>
             <button type="submit" class="bk-btn bk-btn--primary" :disabled="saving">
-              {{ saving ? 'Saving…' : 'Create booking' }}
+              {{ saving ? 'Saving…' : 'Save booking' }}
             </button>
           </div>
         </form>
@@ -800,20 +664,16 @@
     </div>
 
     <!-- ==================== MANAGE SCHEDULE MODAL ==================== -->
-    <div
-      v-if="scheduleOpen"
-      class="bk-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Manage Schedule"
-      @click.self="scheduleOpen = false"
-    >
+    <div v-if="scheduleOpen" class="bk-modal-backdrop" role="dialog" aria-modal="true" aria-label="Manage Schedule"
+      @click.self="scheduleOpen = false">
       <div class="bk-modal bk-modal--schedule">
         <div class="bm-head">
           <div>
             <h3>Manage Schedule</h3>
             <p>
-              Every time slot is off by default, so clients see no available appointments (locked). Turn on only the hours clients may book.
+              Every time slot is off by default, so clients see no available appointments (locked). Turn on only the
+              hours
+              clients may book.
             </p>
           </div>
           <button type="button" class="bm-close" aria-label="Close" @click="scheduleOpen = false">×</button>
@@ -837,12 +697,8 @@
           <template v-else>
             <div class="ms-group-lbl">MORNING</div>
             <div class="ms-slot-list">
-              <div
-                v-for="slot in morningSlots"
-                :key="slot.time_slot"
-                class="ms-slot-card"
-                :class="{ 'is-open': slot.is_open }"
-              >
+              <div v-for="slot in morningSlots" :key="slot.time_slot" class="ms-slot-card"
+                :class="{ 'is-open': slot.is_open }">
                 <div class="ms-slot-icon" :class="{ 'is-open': slot.is_open }" aria-hidden="true">
                   <svg v-if="slot.is_open" viewBox="0 0 20 20">
                     <rect x="4" y="9" width="12" height="8.5" rx="2" />
@@ -866,15 +722,9 @@
 
                 <div class="ms-slot-ctrl">
                   <span>{{ slot.is_open ? 'On' : 'Off' }}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    class="ms-switch"
-                    :class="{ 'is-on': slot.is_open }"
-                    :aria-checked="String(slot.is_open)"
-                    :aria-label="`Toggle ${formatTimeRange(slot.time_slot)}`"
-                    @click="slot.is_open = !slot.is_open"
-                  >
+                  <button type="button" role="switch" class="ms-switch" :class="{ 'is-on': slot.is_open }"
+                    :aria-checked="String(slot.is_open)" :aria-label="`Toggle ${formatTimeRange(slot.time_slot)}`"
+                    @click="slot.is_open = !slot.is_open">
                     <i></i>
                   </button>
                 </div>
@@ -885,12 +735,8 @@
 
             <div class="ms-group-lbl">AFTERNOON</div>
             <div class="ms-slot-list">
-              <div
-                v-for="slot in afternoonSlots"
-                :key="slot.time_slot"
-                class="ms-slot-card"
-                :class="{ 'is-open': slot.is_open }"
-              >
+              <div v-for="slot in afternoonSlots" :key="slot.time_slot" class="ms-slot-card"
+                :class="{ 'is-open': slot.is_open }">
                 <div class="ms-slot-icon" :class="{ 'is-open': slot.is_open }" aria-hidden="true">
                   <svg v-if="slot.is_open" viewBox="0 0 20 20">
                     <rect x="4" y="9" width="12" height="8.5" rx="2" />
@@ -914,15 +760,9 @@
 
                 <div class="ms-slot-ctrl">
                   <span>{{ slot.is_open ? 'On' : 'Off' }}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    class="ms-switch"
-                    :class="{ 'is-on': slot.is_open }"
-                    :aria-checked="String(slot.is_open)"
-                    :aria-label="`Toggle ${formatTimeRange(slot.time_slot)}`"
-                    @click="slot.is_open = !slot.is_open"
-                  >
+                  <button type="button" role="switch" class="ms-switch" :class="{ 'is-on': slot.is_open }"
+                    :aria-checked="String(slot.is_open)" :aria-label="`Toggle ${formatTimeRange(slot.time_slot)}`"
+                    @click="slot.is_open = !slot.is_open">
                     <i></i>
                   </button>
                 </div>
@@ -941,14 +781,8 @@
     </div>
 
     <!-- ==================== QR SCANNER MODAL ==================== -->
-    <div
-      v-if="qrModalOpen"
-      class="bk-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Scan QR Code"
-      @click.self="closeQrScanner"
-    >
+    <div v-if="qrModalOpen" class="bk-modal-backdrop" role="dialog" aria-modal="true" aria-label="Scan QR Code"
+      @click.self="closeQrScanner">
       <div class="bk-modal bk-modal--qr">
         <div class="bm-head">
           <div>
@@ -968,18 +802,8 @@
     </div>
 
     <!-- ==================== APPROVAL + ANIMAL WORKFLOW DIALOGS ==================== -->
-    <ApproveBookingDialog
-      v-model="approveOpen"
-      :booking="approveTarget"
-      :saving="saving"
-      @confirm="confirmApprove"
-    />
-    <AnimalWorkflowDialogs
-      ref="animalDialogs"
-      :booking="active"
-      :saving="saving"
-      @change="onAnimalChange"
-    />
+    <ApproveBookingDialog v-model="approveOpen" :booking="approveTarget" :saving="saving" @confirm="confirmApprove" />
+    <AnimalWorkflowDialogs ref="animalDialogs" :booking="active" :saving="saving" @change="onAnimalChange" />
   </div>
 </template>
 
@@ -1000,12 +824,33 @@ const scheduleSaving = ref(false)
 const loadError = ref('')
 
 const rows = ref([])
-const limit = ref(10)
+const limit = ref(500)
 const meta = reactive({
   total: 0,
   total_all: 0,
   showing: 0,
   has_more: false,
+})
+const perPage = ref(10) // 0 = All
+const page = ref(1)
+const perPageOptions = [5, 7, 10, 15, 20, 25, 50, 0]
+
+const pagedRows = computed(() => {
+  if (!perPage.value) return rows.value
+  const start = (page.value - 1) * perPage.value
+  return rows.value.slice(start, start + perPage.value)
+})
+
+const totalPages = computed(() => (
+  perPage.value ? Math.max(1, Math.ceil(rows.value.length / perPage.value)) : 1
+))
+
+const rangeText = computed(() => {
+  const total = rows.value.length
+  if (!total) return '0 of 0'
+  const start = perPage.value ? (page.value - 1) * perPage.value + 1 : 1
+  const end = perPage.value ? Math.min(page.value * perPage.value, total) : total
+  return `${start}–${end} of ${total}`
 })
 const pendingCount = ref(0)
 const placeOptions = ref(['City Veterinary Office', 'Home Visit', 'Barangay'])
@@ -1205,6 +1050,7 @@ async function load() {
     if (Array.isArray(m.services) && m.services.length > 0) {
       serviceOptions.value = m.services
     }
+    if (page.value > totalPages.value) page.value = totalPages.value
   } catch (err) {
     loadError.value = err?.response?.data?.message || err?.message || 'Unable to load bookings.'
   } finally {
@@ -1213,7 +1059,7 @@ async function load() {
 }
 
 function reloadFromStart() {
-  limit.value = 10
+  page.value = 1
   load()
 }
 
@@ -1248,15 +1094,6 @@ function clearFilters() {
   reloadFromStart()
 }
 
-function showMore() {
-  limit.value += 10
-  load()
-}
-
-function showLess() {
-  limit.value = 10
-  load()
-}
 
 function openBooking(row) {
   active.value = row
@@ -1617,6 +1454,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.bk-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 10px 18px;
+  border-top: 1px solid #edf2ee;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--bk-ink);
+  flex: none;
+}
+
+.bk-pager select {
+  border: 0;
+  background: transparent;
+  font: 600 13px/1 Figtree, Poppins, system-ui, sans-serif;
+  color: var(--bk-ink);
+  cursor: pointer;
+  outline: none;
+}
+
+.bk-pager-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--bk-ink);
+  cursor: pointer;
+}
+
+.bk-pager-btn:hover:not(:disabled) { background: #eef5f0; }
+.bk-pager-btn:disabled { opacity: 0.35; cursor: default; }
 .bookings-page {
   --bk-green: #136c3a;
   --bk-green-dark: #0e5230;
@@ -2117,11 +1990,30 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.bk-pill.is-pending { background: #fef3c7; color: #92400e; }
-.bk-pill.is-approved { background: #dcfce7; color: #166534; }
-.bk-pill.is-completed { background: #136c3a; color: #fff; }
-.bk-pill.is-cancelled { background: #e5e7eb; color: #4b5563; }
-.bk-pill.is-rejected { background: #fee2e2; color: #991b1b; }
+.bk-pill.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.bk-pill.is-approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.bk-pill.is-completed {
+  background: #136c3a;
+  color: #fff;
+}
+
+.bk-pill.is-cancelled {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.bk-pill.is-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
 
 .bk-reason {
   margin-top: 4px;
@@ -2455,6 +2347,13 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+.bk-modal>form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .bm-form {
   display: grid;
   gap: 12px;
@@ -2579,7 +2478,7 @@ onBeforeUnmount(() => {
   margin-bottom: 3px;
 }
 
-.bm-grid > div > div {
+.bm-grid>div>div {
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -3299,7 +3198,8 @@ onBeforeUnmount(() => {
   height: 42px;
 }
 
-@media (max-width: 1100px), (max-height: 520px) {
+@media (max-width: 1100px),
+(max-height: 520px) {
   .bookings-page.is-list-view {
     height: auto;
     min-height: 0;
@@ -3327,6 +3227,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
+
   .bk-head h1,
   .bd-name-row h1 {
     font-size: 26px;

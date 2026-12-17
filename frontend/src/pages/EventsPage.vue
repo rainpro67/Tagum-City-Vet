@@ -226,7 +226,7 @@
               type="button"
               class="ev-btn ev-btn-primary"
               :disabled="actionBusy"
-              @click="saveRegDecision('Completed')"
+              @click="askRegistration('Completed')"
             >
               ✓ Mark Completed
             </button>
@@ -236,33 +236,18 @@
 
       <!-- 3x2 Client Registration Summary Card -->
       <section class="ed-summary-card">
-        <div class="ed-summary-cell">
-          <span class="ed-label">CLIENT ID</span>
-          <strong class="ed-val">{{ reviewTarget.client?.client_code || '—' }}</strong>
-        </div>
-        <div class="ed-summary-cell">
-          <span class="ed-label">FULL NAME</span>
-          <strong class="ed-val">{{ reviewTarget.client?.name || '—' }}</strong>
-        </div>
-        <div class="ed-summary-cell">
-          <span class="ed-label">CONTACT NO.</span>
-          <strong class="ed-val">{{ reviewTarget.client?.contact || '—' }}</strong>
-        </div>
+  <div class="ed-summary-cell"><span class="ed-label">CLIENT ID</span><strong class="ed-val">{{ reviewTarget.client?.client_code || '—' }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">FULL NAME</span><strong class="ed-val">{{ reviewTarget.client?.name || '—' }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">EVENT</span><strong class="ed-val">{{ reviewEventTitle }}</strong></div>
 
-        <div class="ed-summary-cell">
-          <span class="ed-label">DATE REGISTERED</span>
-          <strong class="ed-val">{{ formatShortDate(reviewTarget.registered_at || reviewTarget.created_at) }}</strong>
-        </div>
-        <div class="ed-summary-cell">
-          <span class="ed-label">ADDRESS</span>
-          <strong class="ed-val">{{ formatClientAddress(reviewTarget.client) }}</strong>
-        </div>
-        <div class="ed-summary-cell">
-          <span class="ed-label">ANIMALS IN THIS EVENT</span>
-          <strong class="ed-val">{{ (reviewTarget.animals || []).length || (reviewTarget.animal_ids || []).length || 0 }}</strong>
-        </div>
-      </section>
+  <div class="ed-summary-cell"><span class="ed-label">CONTACT NO.</span><strong class="ed-val">{{ reviewTarget.client?.contact || '—' }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">EVENT DATE</span><strong class="ed-val">{{ formatShortDate(reviewEvent?.event_date) }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">EVENT TYPE</span><strong class="ed-val">{{ eventTypeLabel(reviewEvent) }}</strong></div>
 
+  <div class="ed-summary-cell"><span class="ed-label">ADDRESS</span><strong class="ed-val">{{ formatClientAddress(reviewTarget.client) }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">ANIMALS IN THIS EVENT</span><strong class="ed-val">{{ (reviewTarget.animals || []).length || (reviewTarget.animal_ids || []).length || 0 }}</strong></div>
+  <div class="ed-summary-cell"><span class="ed-label">SCHEDULE</span><strong class="ed-val">{{ reviewEvent?.time_window || '—' }}</strong></div>
+</section>
       <!-- Decision Status Banner -->
       <section
         class="rd-decision-banner"
@@ -294,9 +279,9 @@
       <!-- Animals Registered in This Event -->
       <section class="rd-animals-sec">
         <div class="rd-animals-head">
-          <h2>Animals registered in this event</h2>
-          <p>Click an animal to see its records.</p>
-        </div>
+  <h2>Animals in this event</h2>
+  <p>Only the animals {{ reviewTarget.client?.name || 'the client' }} registered in this event. Click an animal to review, approve or reject it.</p>
+</div>
 
         <!-- Pet Group Card -->
         <div class="rd-group-card">
@@ -317,17 +302,18 @@
           </div>
 
           <div v-if="reviewPetAnimals.length" class="rd-animal-cols">
-            <span>ANIMAL</span>
-            <span>SPECIES · BREED</span>
-            <span>SEX</span>
-            <span>AGE</span>
-            <span>TAG NO.</span>
-            <span>STATUS</span>
-          </div>
+  <span>ANIMAL</span>
+  <span>SPECIES · BREED</span>
+  <span>SEX</span>
+  <span>AGE</span>
+  <span>TAG NO.</span>
+  <span>DATE</span>
+  <span>STATUS</span>
+</div>
 
           <div v-if="!reviewPetAnimals.length" class="rd-animal-empty">
-            No pets registered
-          </div>
+  No pets registered
+</div>
           <div v-else class="rd-animal-rows">
             <button
               v-for="animal in reviewPetAnimals"
@@ -344,11 +330,12 @@
               <div>{{ formatSex(animal.sex) }}</div>
               <div>{{ animal.age_label || '—' }}</div>
               <div>{{ animal.animal_code || '—' }}</div>
-              <div>
-                <span class="reg-status-pill" :class="regStatusClass(reviewTarget.status)">
-                  {{ reviewTarget.status }}
-                </span>
-              </div>
+              <div>{{ formatShortDate(reviewEvent?.event_date) }}</div>
+<div>
+  <span class="reg-status-pill" :class="regStatusClass(animalStatus(animal))">
+    {{ animalStatusLabel(animal) }}
+  </span>
+</div>
             </button>
           </div>
         </div>
@@ -374,7 +361,9 @@
             <span>SEX</span>
             <span>AGE</span>
             <span>TAG NO.</span>
+  <span>DATE</span>
             <span>STATUS</span>
+
           </div>
 
           <div v-if="!reviewLivestockAnimals.length" class="rd-animal-empty">
@@ -396,11 +385,12 @@
               <div>{{ formatSex(animal.sex) }}</div>
               <div>{{ animal.age_label || '—' }}</div>
               <div>{{ animal.animal_code || '—' }}</div>
-              <div>
-                <span class="reg-status-pill" :class="regStatusClass(reviewTarget.status)">
-                  {{ reviewTarget.status }}
-                </span>
-              </div>
+              <div>{{ formatShortDate(reviewEvent?.event_date) }}</div>
+<div>
+  <span class="reg-status-pill" :class="regStatusClass(animalStatus(animal))">
+    {{ animalStatusLabel(animal) }}
+  </span>
+</div>
             </button>
           </div>
         </div>
@@ -576,7 +566,7 @@
           <select
             v-model="regFilters.status"
             class="ed-reg-select"
-            @change="loadRegistrations"
+            @change="regPage = 1; loadRegistrations()"
           >
             <option value="all">All statuses</option>
             <option value="Pending">Pending</option>
@@ -588,7 +578,7 @@
           <select
             v-model="regFilters.animal"
             class="ed-reg-select"
-            @change="loadRegistrations"
+            @change="regPage = 1; loadRegistrations()"
           >
             <option value="all">All animals</option>
             <option v-for="sp in detailAnimalOptions" :key="sp" :value="sp">
@@ -623,13 +613,13 @@
                 <td colspan="9" class="ev-empty-cell">No registrations match your filters.</td>
               </tr>
               <tr
-                v-for="(reg, idx) in regRows"
+                v-for="(reg, idx) in regPagedRows"
                 :key="reg.id"
                 class="ev-row"
                 :class="{ 'is-live': reg.status === 'Pending' }"
                 @click="openReviewModal(reg, 'view', detailEvent.id)"
               >
-                <td class="col-num">{{ idx + 1 }}</td>
+                <td class="col-num">{{ regStartIndex + idx + 1 }}</td>
                 <td class="col-mono">{{ reg.client?.client_code || '—' }}</td>
                 <td class="col-name">{{ reg.client?.name || '—' }}</td>
                 <td>{{ reg.client?.contact || '—' }}</td>
@@ -654,6 +644,15 @@
             </tbody>
           </table>
         </div>
+        <div class="ev-pager">
+    <span>Records per page:</span>
+    <select v-model.number="regPerPage" aria-label="Records per page" @change="regPage = 1">
+      <option v-for="n in perPageOptions" :key="n" :value="n">{{ n === 0 ? 'All' : n }}</option>
+    </select>
+    <span class="ev-pager-range">{{ regRangeText }}</span>
+    <button type="button" class="ev-pager-btn" :disabled="regPage <= 1" aria-label="Previous page" @click="regPage--">‹</button>
+    <button type="button" class="ev-pager-btn" :disabled="regPage >= regTotalPages" aria-label="Next page" @click="regPage++">›</button>
+  </div>
       </section>
     </template>
 
@@ -785,7 +784,7 @@
                 <td colspan="8" class="ev-empty-cell">No events match your filters.</td>
               </tr>
               <tr
-                v-for="ev in rows"
+                v-for="ev in pagedRows"
                 :key="ev.id"
                 class="ev-row"
                 :class="{ 'is-live': ev.status === 'Ongoing' }"
@@ -828,33 +827,18 @@
             </tbody>
           </table>
         </div>
+        <div class="ev-pager">
+          <span>Records per page:</span>
+          <select v-model.number="perPage" aria-label="Records per page" @change="page = 1">
+            <option v-for="n in perPageOptions" :key="n" :value="n">{{ n === 0 ? 'All' : n }}</option>
+          </select>
+          <span class="ev-pager-range">{{ rangeText }}</span>
+          <button type="button" class="ev-pager-btn" :disabled="page <= 1" aria-label="Previous page" @click="page--">‹</button>
+          <button type="button" class="ev-pager-btn" :disabled="page >= totalPages" aria-label="Next page" @click="page++">›</button>
+        </div>
       </section>
 
-      <footer class="ev-footer">
-        <div class="ev-footer-count">
-          Showing <strong>{{ rows.length }}</strong> of <strong>{{ meta.total }}</strong>
-        </div>
-        <div class="ev-footer-actions">
-          <button
-            v-if="limit > 10"
-            type="button"
-            class="ev-btn ev-btn-outline ev-btn-sm"
-            :disabled="loading"
-            @click="showLess"
-          >
-            Show less
-          </button>
-          <button
-            v-if="meta.has_more"
-            type="button"
-            class="ev-btn ev-btn-primary ev-btn-sm"
-            :disabled="loading"
-            @click="showMore"
-          >
-            Show {{ nextBatchCount }} more
-          </button>
-        </div>
-      </footer>
+
     </template>
 
     <!-- ── NEW / EDIT EVENT MODAL ────────────────────────────────────────── -->
@@ -920,10 +904,32 @@
               <input v-model.trim="eventForm.veterinarian" type="text" required placeholder="e.g., Dr. Ana Reyes" />
             </label>
 
-            <label class="ev-field">
-              <span>MEDICINE LOT NO. *</span>
-              <input v-model.trim="eventForm.medicine_lot_no" type="text" required placeholder="e.g., DW-2026-007" />
-            </label>
+            <div class="ev-field ev-combo">
+  <span>MEDICINE LOT NO. *</span>
+  <input
+    v-model="lotSearch"
+    type="text"
+    placeholder="Search lot no. or medicine..."
+    autocomplete="off"
+    @focus="lotOpen = true"
+    @input="onLotTyping"
+    @blur="lotOpen = false"
+    @keydown.esc="lotOpen = false"
+  />
+  <ul v-if="lotOpen" class="ev-combo-list">
+    <li
+      v-for="l in filteredLots"
+      :key="`${l.id}-${l.lot_no}`"
+      @mousedown.prevent="pickLot(l)"
+    >
+      <strong>{{ l.lot_no }}</strong>
+      <small>{{ l.name }}<template v-if="l.category"> · {{ l.category }}</template></small>
+    </li>
+    <li v-if="!filteredLots.length" class="ev-combo-empty">
+      {{ lotsLoading ? 'Loading lots...' : 'No matching lot found' }}
+    </li>
+  </ul>
+</div>
 
             <label class="ev-field">
               <span>MEDICINE TYPE *</span>
@@ -1048,52 +1054,91 @@
 
     <!-- ── ANIMAL SERVICE RECORDS MODAL ──────────────────────────────────── -->
     <q-dialog v-model="animalRecordsOpen">
-      <div v-if="selectedAnimal" class="ev-modal">
-        <div class="ev-modal-head">
-          <div>
-            <h3>{{ selectedAnimal.name }}</h3>
-            <p>
-              {{ selectedAnimal.species }}{{ selectedAnimal.breed ? ` · ${selectedAnimal.breed}` : '' }}
-              · {{ selectedAnimal.animal_code || 'No tag' }}
-            </p>
-          </div>
-          <button type="button" class="ev-modal-close" @click="animalRecordsOpen = false">✕</button>
-        </div>
-
-        <div class="rev-grid">
-          <div>
-            <span class="ed-label">CATEGORY</span>
-            <strong>{{ selectedAnimal.category === 'livestock' ? 'Livestock' : 'Pet' }}</strong>
-          </div>
-          <div>
-            <span class="ed-label">SEX · AGE</span>
-            <strong>{{ formatSex(selectedAnimal.sex) }} · {{ selectedAnimal.age_label || '—' }}</strong>
-          </div>
-        </div>
-
-        <div class="rd-records-block">
-          <span class="ed-label">SERVICE RECORDS ({{ (selectedAnimal.service_records || []).length }})</span>
-          <div v-if="selectedAnimal.service_records?.length" class="rd-records-list">
-            <div v-for="rec in selectedAnimal.service_records" :key="rec.id" class="rd-record-item">
-              <div class="rd-record-top">
-                <strong>{{ rec.service || rec.program || 'Veterinary service' }}</strong>
-                <span>{{ formatShortDate(rec.service_date || rec.created_at) }}</span>
-              </div>
-              <div v-if="rec.veterinarian || rec.notes" class="rd-record-sub">
-                {{ [rec.veterinarian, rec.notes].filter(Boolean).join(' · ') }}
-              </div>
-            </div>
-          </div>
-          <div v-else class="rd-animal-empty">
-            No previous veterinary service records on file.
-          </div>
-        </div>
-
-        <div class="ev-modal-footer">
-          <button type="button" class="ev-btn ev-btn-outline" @click="animalRecordsOpen = false">Close</button>
-        </div>
+  <div v-if="selectedAnimal" class="am-modal">
+    <div class="am-head">
+      <div class="am-avatar">{{ initialLetter(selectedAnimal.name) }}</div>
+      <div class="am-title">
+        <h3>{{ selectedAnimal.name }}</h3>
+        <p>{{ selectedAnimal.animal_code || selectedAnimal.id }} · {{ selectedAnimal.species }}{{ selectedAnimal.breed ? ` · ${selectedAnimal.breed}` : '' }}</p>
       </div>
-    </q-dialog>
+      <span class="reg-status-pill" :class="regStatusClass(animalStatus(selectedAnimal))">{{ animalStatusLabel(selectedAnimal) }}</span>
+      <button type="button" class="am-close" aria-label="Close" @click="animalRecordsOpen = false">×</button>
+    </div>
+
+    <div class="am-info">
+      <div class="am-grid">
+        <div><span class="ed-label">SPECIES</span><strong>{{ selectedAnimal.species || '—' }}</strong></div>
+        <div><span class="ed-label">BREED</span><strong>{{ selectedAnimal.breed || '—' }}</strong></div>
+        <div><span class="ed-label">SEX</span><strong>{{ selectedAnimal.sex || '—' }}</strong></div>
+        <div><span class="ed-label">AGE</span><strong>{{ selectedAnimal.age_label || '—' }}</strong></div>
+        <div><span class="ed-label">OWNER</span><strong>{{ reviewTarget?.client?.name || '—' }}</strong></div>
+        <div><span class="ed-label">STATUS</span><strong>{{ selectedAnimal.healthStatus || 'Alive' }}</strong></div>
+      </div>
+      <div class="am-idcard">
+  <img
+    v-if="animalQr"
+    :src="animalQr"
+    :alt="`QR code for ${selectedAnimal.animal_code || selectedAnimal.id}`"
+    width="110"
+    height="110"
+    class="am-qr"
+  >
+  <div>
+    <span class="ed-label">UNIQUE ANIMAL ID</span>
+    <strong>{{ selectedAnimal.animal_code || selectedAnimal.id }}</strong>
+  </div>
+</div>
+    </div>
+
+    <section v-for="grp in recordGroups" :key="grp.title" class="am-records">
+      <h4>{{ grp.title }}</h4>
+      <table class="am-table">
+        <thead>
+          <tr><th>TREATMENT</th><th>DATE GIVEN</th><th>NEXT DUE</th><th>BATCH NO.</th><th>STATUS</th></tr>
+        </thead>
+        <tbody>
+          <tr v-if="!grp.rows.length"><td colspan="5" class="am-empty">No records yet</td></tr>
+          <tr v-for="(r, i) in grp.rows" :key="r.id || i">
+            <td>{{ r.treatment }}</td>
+            <td>{{ formatShortDate(r.given) }}</td>
+            <td>{{ r.next_due ? formatShortDate(r.next_due) : '—' }}</td>
+            <td>{{ r.batch || '—' }}</td>
+            <td>{{ r.status || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div v-if="reviewEventIsLive && animalStatus(selectedAnimal) === 'Pending'" class="am-footer">
+  <button type="button" class="ev-btn ev-btn-danger" :disabled="actionBusy" @click="openAnimalReject">✕ Reject</button>
+  <button type="button" class="ev-btn ev-btn-primary" :disabled="actionBusy" @click="askAnimal('Approved')">✓ Approve</button>
+</div>
+<div v-else-if="reviewEventIsLive && animalStatus(selectedAnimal) === 'Approved'" class="am-footer">
+  <button type="button" class="ev-btn ev-btn-primary" :disabled="actionBusy" @click="askAnimal('Completed')">✓ Mark as completed</button>
+</div>
+  </div>
+</q-dialog>
+
+<q-dialog v-model="confirmOpen" persistent>
+  <div class="ev-confirm-modal">
+    <h3>{{ confirmTitle }}</h3>
+    <p>{{ confirmSubtitle }}</p>
+    <div class="ev-confirm-footer">
+      <button type="button" class="ev-btn ev-btn-outline" :disabled="actionBusy" @click="confirmOpen = false">Cancel</button>
+      <button type="button" class="ev-btn ev-btn-primary" :disabled="actionBusy" @click="runConfirm">Confirm</button>
+    </div>
+  </div>
+</q-dialog>
+
+<!-- Success -->
+<q-dialog v-model="doneModal.open">
+  <div class="ev-end-modal">
+    <div class="ev-end-icon is-success">✓</div>
+    <h3 class="is-success">{{ doneModal.title }}</h3>
+    <p class="ev-end-warn">{{ doneModal.message }}</p>
+    <button type="button" class="ev-btn ev-btn-primary ev-done-btn" @click="doneModal.open = false">OK</button>
+  </div>
+</q-dialog>
 
     <!-- ── QR CAMERA SCANNER MODAL ───────────────────────────────────────── -->
     <q-dialog v-model="qrModalOpen" persistent>
@@ -1121,17 +1166,21 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import QRCode from 'qrcode'
 import { useQuasar } from 'quasar'
-import { eventsApi } from '@/services/vrmsService'
+import { eventsApi, stocksApi } from '@/services/vrmsService'
 import { BARANGAY_NAMES } from '@/assets/tagumBarangays'
 
 const $q = useQuasar()
+const animalQr = ref('')
+
+// The QR holds the animal's tag code, which "Check Client ID" can look up
 
 const loading = ref(false)
 const actionBusy = ref(false)
 const rows = ref([])
-const limit = ref(10)
+const limit = ref(500)
 const meta = reactive({
   total: 0,
   total_all: 0,
@@ -1139,6 +1188,220 @@ const meta = reactive({
   has_more: false,
   veterinarians: [],
 })
+const perPage = ref(10) // 0 = All
+const page = ref(1)
+const perPageOptions = [5, 7, 10, 15, 20, 25, 50, 0]
+const regPerPage = ref(10) // 0 = All
+const regPage = ref(1)
+
+const rejectScope = ref('registration') // 'registration' | 'animal'
+const doneModal = reactive({ open: false, title: '', message: '' })
+
+const reviewEvent = computed(() => reviewTarget.value?.event || detailEvent.value)
+
+function animalStatus(a) {
+  return a?.event_status || reviewTarget.value?.status || 'Pending'
+}
+
+function animalStatusLabel(a) {
+  const s = animalStatus(a)
+  return s === 'Pending' ? 'Pending approval' : s
+}
+
+
+
+const animalRecordRows = computed(() => (selectedAnimal.value?.service_records || []).map((r) => ({
+  id: r.id,
+  treatment: r.treatment || r.service || r.program || 'Veterinary service',
+  given: r.date_given || r.service_date || r.created_at,
+  next_due: r.next_due || r.next_due_date,
+  batch: r.batch_no || r.lot_no || r.medicine_lot_no,
+  status: r.status,
+})))
+
+const recordGroups = computed(() => [
+  { title: 'Vaccine records', rows: animalRecordRows.value.filter((r) => !/deworm/i.test(r.treatment)) },
+  { title: 'Deworming records', rows: animalRecordRows.value.filter((r) => /deworm/i.test(r.treatment)) },
+])
+
+function currentRejectReason() {
+  return reviewRejectChip.value === 'Other'
+    ? (reviewRejectCustom.value || 'Other')
+    : reviewRejectChip.value
+}
+
+const confirmOpen = ref(false)
+const confirmKind = ref('registration') // 'registration' | 'animal'
+const confirmStatus = ref('Approved')   // 'Approved' | 'Completed'
+
+const confirmTitle = computed(() => {
+  const what = confirmKind.value === 'animal' ? 'animal' : 'registration'
+  return confirmStatus.value === 'Completed'
+    ? `Mark this ${what} as completed?`
+    : `Approve this ${what}?`
+})
+
+const confirmSubtitle = computed(() => (
+  confirmKind.value === 'animal'
+    ? `${selectedAnimal.value?.name || ''} · ${selectedAnimal.value?.animal_code || selectedAnimal.value?.id || ''}`
+    : `${reviewTarget.value?.client?.name || 'Client'} · ${reviewEventTitle.value}`
+))
+
+function askRegistration(status) {
+  confirmKind.value = 'registration'
+  confirmStatus.value = status
+  confirmOpen.value = true
+}
+
+function askAnimal(status) {
+  confirmKind.value = 'animal'
+  confirmStatus.value = status
+  confirmOpen.value = true
+}
+
+async function runConfirm() {
+  confirmOpen.value = false
+  if (confirmKind.value === 'animal') await saveAnimalDecision(confirmStatus.value)
+  else await saveRegDecision(confirmStatus.value)
+}
+
+function openAnimalReject() {
+  rejectScope.value = 'animal'
+  reviewRejectChip.value = 'Full capacity'
+  reviewRejectCustom.value = ''
+  rejectReasonModalOpen.value = true
+}
+
+function confirmReject() {
+  return rejectScope.value === 'animal' ? saveAnimalDecision('Rejected') : saveRegDecision('Rejected')
+}
+async function saveAnimalDecision(status) {
+  if (!reviewTarget.value || !selectedAnimal.value) return
+  actionBusy.value = true
+  try {
+    const animalName = selectedAnimal.value.name
+    const res = await eventsApi.updateRegistrationAnimal(
+      reviewEventId.value,
+      reviewTarget.value.id,
+      selectedAnimal.value.id,
+      { status, reason: status === 'Rejected' ? currentRejectReason() : null },
+    )
+    if (res?.data) {
+      reviewTarget.value = { ...res.data, event: reviewTarget.value.event || detailEvent.value }
+    }
+    rejectReasonModalOpen.value = false
+    animalRecordsOpen.value = false
+    if (status === 'Approved' || status === 'Completed') {
+      doneModal.title = status === 'Approved' ? 'Animal approved' : 'Animal completed'
+      doneModal.message = status === 'Approved'
+        ? `${animalName} is now approved. After the visit, tap "Mark as completed".`
+        : `${animalName} has been marked as completed.`
+      doneModal.open = true
+    }
+    if (detailViewOpen.value) await loadRegistrations()
+  } catch (err) {
+    $q.notify({ type: 'negative', message: err.response?.data?.message || 'Could not update animal.' })
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+const regPagedRows = computed(() => {
+  if (!regPerPage.value) return regRows.value
+  const start = (regPage.value - 1) * regPerPage.value
+  return regRows.value.slice(start, start + regPerPage.value)
+})
+
+const regTotalPages = computed(() => (
+  regPerPage.value ? Math.max(1, Math.ceil(regRows.value.length / regPerPage.value)) : 1
+))
+
+const regStartIndex = computed(() => (
+  regPerPage.value ? (regPage.value - 1) * regPerPage.value : 0
+))
+
+const regRangeText = computed(() => {
+  const total = regRows.value.length
+  if (!total) return '0 of 0'
+  const start = regStartIndex.value + 1
+  const end = regPerPage.value ? Math.min(regPage.value * regPerPage.value, total) : total
+  return `${start}–${end} of ${total}`
+})
+
+const pagedRows = computed(() => {
+  if (!perPage.value) return rows.value
+  const start = (page.value - 1) * perPage.value
+  return rows.value.slice(start, start + perPage.value)
+})
+
+const totalPages = computed(() => (
+  perPage.value ? Math.max(1, Math.ceil(rows.value.length / perPage.value)) : 1
+))
+
+const rangeText = computed(() => {
+  const total = rows.value.length
+  if (!total) return '0 of 0'
+  const start = perPage.value ? (page.value - 1) * perPage.value + 1 : 1
+  const end = perPage.value ? Math.min(page.value * perPage.value, total) : total
+  return `${start}–${end} of ${total}`
+})
+const lots = ref([])
+const lotsLoading = ref(false)
+const lotSearch = ref('')
+const lotOpen = ref(false)
+
+const filteredLots = computed(() => {
+  const q = lotSearch.value.trim().toLowerCase()
+  if (!q) return lots.value
+  return lots.value.filter((l) => `${l.lot_no} ${l.name} ${l.category || ''}`.toLowerCase().includes(q))
+})
+
+function normalizeLots(res) {
+  const list = Array.isArray(res) ? res : (res?.data || res?.items || [])
+  const out = []
+  list.forEach((item) => {
+    const batches = item.batches || item.stock_batches
+    if (Array.isArray(batches)) {
+      batches.forEach((b) => out.push({
+        id: b.id,
+        lot_no: b.lot_no || b.lot_number || b.batch_no,
+        name: item.name,
+        category: item.category || item.type,
+      }))
+    } else if (item.lot_no || item.lot_number) {
+      out.push({
+        id: item.id,
+        lot_no: item.lot_no || item.lot_number,
+        name: item.name,
+        category: item.category || item.type,
+      })
+    }
+  })
+  return out.filter((l) => l.lot_no)
+}
+
+async function loadLots() {
+  lotsLoading.value = true
+  try {
+    lots.value = normalizeLots(await stocksApi.list({ limit: 500 }))
+  } catch {
+    lots.value = []
+  } finally {
+    lotsLoading.value = false
+  }
+}
+
+function onLotTyping() {
+  lotOpen.value = true
+  eventForm.medicine_lot_no = '' // must pick from the list
+}
+
+function pickLot(l) {
+  eventForm.medicine_lot_no = l.lot_no
+  lotSearch.value = l.lot_no
+  if (l.category) eventForm.medicine_type = l.category
+  lotOpen.value = false
+}
 
 const filters = reactive({
   q: '',
@@ -1198,6 +1461,16 @@ const rejectReasonOptions = ['Full capacity', 'Incomplete info', 'Did not meet c
 const animalRecordsOpen = ref(false)
 const selectedAnimal = ref(null)
 
+watch(() => selectedAnimal.value?.animal_code || selectedAnimal.value?.id, async (code) => {
+  animalQr.value = ''
+  if (code === undefined || code === null || code === '') return
+  try {
+    animalQr.value = await QRCode.toDataURL(String(code), { width: 240, margin: 1 })
+  } catch {
+    animalQr.value = ''
+  }
+})
+
 // New / Edit Event modal
 const eventFormOpen = ref(false)
 const editingEventId = ref(null)
@@ -1228,10 +1501,6 @@ const hasActiveFilter = computed(() => (
 
 const veterinarianOptions = computed(() => meta.veterinarians || [])
 
-const nextBatchCount = computed(() => {
-  const remaining = Math.max(0, (meta.total || 0) - rows.value.length)
-  return Math.min(10, remaining)
-})
 
 const verifyRegistrations = computed(() => verifyResult.value?.registrations || [])
 
@@ -1356,6 +1625,7 @@ async function loadEvents() {
       has_more: false,
       veterinarians: [],
     })
+    if (page.value > totalPages.value) page.value = totalPages.value
   } catch (err) {
     $q.notify({
       type: 'negative',
@@ -1369,13 +1639,13 @@ async function loadEvents() {
 function debouncedLoad() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
-    limit.value = 10
+    page.value = 1
     loadEvents()
   }, 240)
 }
 
 function applyFilters() {
-  limit.value = 10
+  page.value = 1
   loadEvents()
 }
 
@@ -1385,17 +1655,7 @@ function clearFilters() {
   filters.slots_filter = 'all'
   filters.veterinarian = 'all'
   filterOpen.value = false
-  limit.value = 10
-  loadEvents()
-}
-
-function showMore() {
-  limit.value += 10
-  loadEvents()
-}
-
-function showLess() {
-  limit.value = Math.max(10, limit.value - 10)
+  page.value = 1
   loadEvents()
 }
 
@@ -1407,6 +1667,7 @@ async function openDetailView(ev) {
   regFilters.status = 'all'
   regFilters.animal = 'all'
   await loadRegistrations()
+  regPage.value = 1
 }
 
 function closeDetailView() {
@@ -1427,6 +1688,7 @@ async function loadRegistrations() {
     const res = await eventsApi.registrations(detailEvent.value.id, params)
     if (res.event) detailEvent.value = res.event
     regRows.value = res.data || []
+    if (regPage.value > regTotalPages.value) regPage.value = regTotalPages.value
     Object.assign(detailCounts, res.meta?.counts || { taken: 0, pending: 0, approved: 0, completed: 0 })
     detailAnimalOptions.value = res.meta?.animals || []
   } catch (err) {
@@ -1441,7 +1703,10 @@ async function loadRegistrations() {
 
 function debouncedLoadRegistrations() {
   clearTimeout(regSearchTimer)
-  regSearchTimer = setTimeout(loadRegistrations, 220)
+  regSearchTimer = setTimeout(() => {
+    regPage.value = 1
+    loadRegistrations()
+  }, 220)
 }
 
 function notifyLocked() {
@@ -1520,6 +1785,8 @@ function defaultMedicineTypeForKey(typeKey) {
 }
 
 function openCreateEventModal() {
+  lotSearch.value = ''
+lotOpen.value = false
   editingEventId.value = null
   Object.assign(eventForm, {
     title: '',
@@ -1539,6 +1806,8 @@ function openCreateEventModal() {
 }
 
 function openEditEventModal(ev) {
+  lotSearch.value = ev.medicine_lot_no || ''
+lotOpen.value = false
   editingEventId.value = ev.id
   Object.assign(eventForm, {
     title: ev.title || '',
@@ -1564,6 +1833,10 @@ function typeKeyToProgram(typeKey) {
 }
 
 async function submitEventForm() {
+  if (!eventForm.medicine_lot_no) {
+  $q.notify({ type: 'warning', message: 'Please pick a medicine lot from the list.' })
+  return
+}
   actionBusy.value = true
   try {
     const payload = {
@@ -1611,6 +1884,7 @@ function openReviewModal(reg, mode = 'view', eventId = null) {
   reviewRejectCustom.value = ''
 
   if (mode === 'reject') {
+    rejectScope.value = 'registration'
     rejectReasonModalOpen.value = true
     return
   }
@@ -1625,6 +1899,7 @@ function closeReviewView() {
 }
 
 function openRejectReasonModal() {
+  rejectScope.value = 'registration'
   reviewRejectChip.value = 'Full capacity'
   reviewRejectCustom.value = ''
   rejectReasonModalOpen.value = true
@@ -1655,7 +1930,14 @@ async function saveRegDecision(nextStatus) {
       }
     }
     $q.notify({ type: 'positive', message: `Registration marked ${nextStatus}.` })
-
+if (nextStatus === 'Approved' || nextStatus === 'Completed') {
+  const name = reviewTarget.value?.client?.name || 'The client'
+  doneModal.title = nextStatus === 'Approved' ? 'Registration approved' : 'Registration completed'
+  doneModal.message = nextStatus === 'Approved'
+    ? `${name}'s registration is now approved. After the visit, tap "Mark Completed".`
+    : `${name}'s registration has been marked as completed.`
+  doneModal.open = true
+}
     if (detailViewOpen.value) {
       await loadRegistrations()
     }
@@ -1791,6 +2073,7 @@ function handleDocumentClick(e) {
 onMounted(() => {
   document.addEventListener('click', handleDocumentClick)
   loadEvents()
+  loadLots()
 })
 
 onUnmounted(() => {
@@ -1802,6 +2085,119 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.ev-confirm-modal {
+  --ev-green: #0f6534;
+  --ev-ink: #17271e;
+  --ev-mut: #5c7064;
+  font-family: Figtree, Poppins, system-ui, sans-serif;
+  width: 440px;
+  max-width: 92vw;
+  background: #fff;
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 24px 56px rgba(10, 32, 18, 0.25);
+}
+.ev-confirm-modal h3 { margin: 0; font-size: 22px; font-weight: 800; color: var(--ev-green); }
+.ev-confirm-modal p { margin: 10px 0 22px; font-size: 14px; color: var(--ev-mut); }
+.ev-confirm-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.ev-end-icon.is-success { background: #dcfce7; color: #166534; font-size: 22px; font-weight: 800; }
+.ev-end-modal h3.is-success { color: var(--ev-green); }
+.ev-done-btn { width: 100%; height: 44px; }
+
+.am-modal {
+  --ev-green: #0f6534;
+  --ev-line: #d4e0d8;
+  --ev-ink: #17271e;
+  --ev-mut: #5c7064;
+  font-family: Figtree, Poppins, system-ui, sans-serif;
+  color: var(--ev-ink);
+  width: 920px;
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 20px;
+  padding: 24px 28px;
+  box-shadow: 0 24px 56px rgba(10, 32, 18, 0.25);
+}
+.am-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.am-avatar {
+  width: 56px; height: 56px; border-radius: 14px; flex: none;
+  background: #dfeee4; color: var(--ev-green);
+  display: grid; place-items: center; font-size: 26px; font-weight: 800;
+}
+.am-title { flex: 1; min-width: 0; }
+.am-title h3 { margin: 0; font-size: 24px; font-weight: 800; }
+.am-title p { margin: 2px 0 0; font-size: 14px; color: var(--ev-mut); }
+.am-close { border: 0; background: transparent; font-size: 28px; line-height: 1; cursor: pointer; color: var(--ev-ink); }
+
+.am-info { display: grid; grid-template-columns: 1fr auto; gap: 20px; margin-bottom: 18px; }
+.am-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+.am-grid strong { display: block; font-size: 16px; font-weight: 800; margin-top: 2px; }
+.am-idcard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #f3f8f5;
+  border: 1px solid #d9e5dd;
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+.am-idcard strong { display: block; margin-top: 6px; font-size: 22px; font-weight: 800; color: var(--ev-green); }
+.am-qr { border-radius: 8px; background: #fff; }
+.am-records h4 { margin: 14px 0 6px; font-size: 20px; font-weight: 800; color: var(--ev-green); }
+.am-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.am-table th { text-align: left; padding: 10px 14px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #e4ebe6; }
+.am-table td { padding: 10px 14px; }
+.am-empty { color: var(--ev-mut); }
+
+.am-footer {
+  display: flex; justify-content: flex-end; gap: 12px;
+  margin-top: 18px; padding-top: 16px; border-top: 1px solid #e4ebe6;
+}
+
+@media (max-width: 720px) {
+  .am-info { grid-template-columns: 1fr; }
+  .am-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.ev-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 10px 18px;
+  border-top: 1px solid #edf2ee;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--ev-ink);
+  flex: none;
+}
+
+.ev-pager select {
+  border: 0;
+  background: transparent;
+  font: 600 13px/1 Figtree, Poppins, system-ui, sans-serif;
+  color: var(--ev-ink);
+  cursor: pointer;
+  outline: none;
+}
+
+.ev-pager-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ev-ink);
+  cursor: pointer;
+}
+
+.ev-pager-btn:hover:not(:disabled) { background: #edf6f0; }
+.ev-pager-btn:disabled { opacity: 0.35; cursor: default; }
 .events-page {
   --ev-green: #0f6534;
   --ev-green-dark: #13512b;
@@ -2801,6 +3197,38 @@ onUnmounted(() => {
   gap: 5px;
 }
 
+.ev-combo { position: relative; }
+
+.ev-combo-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--ev-line);
+  border-radius: 12px;
+  box-shadow: 0 14px 30px rgba(10, 32, 18, 0.18);
+}
+
+.ev-combo-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.ev-combo-list li:hover { background: #edf6f0; }
+.ev-combo-list li small { font-size: 11.5px; color: var(--ev-mut); }
+.ev-combo-empty { color: var(--ev-mut); cursor: default !important; }
+
 .ev-field span {
   font-size: 10.5px;
   font-weight: 800;
@@ -3084,7 +3512,7 @@ onUnmounted(() => {
 .rd-animal-cols,
 .rd-animal-row {
   display: grid;
-  grid-template-columns: 1.3fr 1.35fr 0.7fr 0.9fr 0.9fr 0.9fr;
+  grid-template-columns: 1.3fr 1.35fr 0.7fr 0.7fr 0.9fr 1.1fr 1fr;
   align-items: center;
   gap: 10px;
   padding-left: 16px;
@@ -3118,9 +3546,11 @@ onUnmounted(() => {
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
-.rd-animal-row:hover {
-  background: #fff;
-  border-color: var(--ev-green);
+.rd-animal-row:hover,
+.rd-animal-row:focus-visible {
+  background: #e3f1e8;
+  border-color: #74b28d;
+  outline: none;
 }
 
 .rd-animal-name {

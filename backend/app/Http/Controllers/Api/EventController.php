@@ -173,6 +173,7 @@ class EventController extends Controller
     /**
      * Update an existing event's details or status. Live (Ongoing) events lock detail edits.
      */
+
     public function update(Request $request, Event $event): JsonResponse
     {
         if ($request->exists('status')) {
@@ -456,6 +457,65 @@ class EventController extends Controller
         return response()->json(['data' => $fresh]);
     }
 
+    /**
+ * Approve, reject or complete ONE animal inside a registration.
+ * The medicine lot is already set on the event, so nothing is asked here.
+ */
+public function updateRegistrationAnimal(Request $request, Event $event, EventRegistration $registration, string $animalId): JsonResponse
+{
+    abort_unless($registration->event_id === $event->id, 404);
+    abort_unless($event->status === 'Ongoing', 422, 'Animals can only be updated while the event is live.');
+
+    $data = $request->validate([
+        'status' => ['required', 'in:Approved,Completed,Rejected'],
+        'reason' => ['nullable', 'string', 'max:255'],
+    ]);
+
+    $ids = array_map('strval', $registration->animal_ids ?? []);
+    abort_unless(in_array($animalId, $ids, true), 404, 'That animal is not in this registration.');
+
+    if (! in_array($registration->status, ['Pending', 'Approved'], true)) {
+        return response()->json([
+            'message' => "A {$registration->status} registration cannot be changed.",
+        ], 422);
+    }
+
+    $statuses = $this->animalStatusesOf($registration);
+    $current = $statuses[$animalId]['status'] ?? $registration->status;
+
+    $allowedTransitions = [
+        'Pending' => ['Approved', 'Rejected'],
+        'Approved' => ['Completed'],
+    ];
+    if (! in_array($data['status'], $allowedTransitions[$current] ?? [], true)) {
+        return response()->json([
+            'message' => "A {$current} animal cannot be marked {$data['status']}.",
+        ], 422);
+    }
+
+    $statuses[$animalId] = [
+        'status' => $data['status'],
+        'reason' => $data['status'] === 'Rejected' ? ($data['reason'] ?? null) : null,
+    ];
+
+    $registration->animal_statuses = json_encode($statuses);
+    $registration->save();
+
+    AuditLogger::record(
+        $request->user(),
+        'Events',
+        $data['status'] . ' animal',
+        $event->event_code,
+        ($registration->client?->name ?? 'Client') . ' · animal #' . $animalId
+            . (! empty($data['reason']) ? ' · ' . $data['reason'] : '')
+    );
+
+    $fresh = $registration->fresh('client');
+    $this->hydrateRegistrationAnimals(collect([$fresh]));
+
+    return response()->json(['data' => $fresh]);
+}
+
     private function normalizeEventStatus(string $status): string
     {
         return match (strtolower(trim($status))) {
@@ -479,21 +539,48 @@ class EventController extends Controller
         ]);
     }
 
-    private function hydrateRegistrationAnimals(Collection $regs): void
-    {
-        $animalIds = $regs->flatMap(fn (EventRegistration $r) => $r->animal_ids ?? [])->unique()->values();
-        if ($animalIds->isEmpty()) {
-            $regs->each(fn (EventRegistration $r) => $r->setAttribute('animals', collect()));
-
-            return;
-        }
-
-        $animals = Animal::with('serviceRecords')->whereIn('id', $animalIds)->get()->keyBy('id');
-        $regs->each(function (EventRegistration $reg) use ($animals) {
-            $reg->setAttribute(
-                'animals',
-                collect($reg->animal_ids ?? [])->map(fn ($id) => $animals->get($id))->filter()->values()
-            );
-        });
+    private function animalStatusesOf(EventRegistration $reg): array
+{
+    $raw = $reg->getAttributes()['animal_statuses'] ?? null;
+    if (is_string($raw)) {
+        $raw = json_decode($raw, true);
     }
+
+    return is_array($raw) ? $raw : [];
+}
+
+private function hydrateRegistrationAnimals(Collection $regs): void
+{
+    $animalIds = $regs->flatMap(fn (EventRegistration $r) => $r->animal_ids ?? [])->unique()->values();
+    if ($animalIds->isEmpty()) {
+        $regs->each(fn (EventRegistration $r) => $r->setAttribute('animals', collect()));
+
+        return;
+    }
+
+    $animals = Animal::with('serviceRecords')->whereIn('id', $animalIds)->get()->keyBy('id');
+    $regs->each(function (EventRegistration $reg) use ($animals) {
+        $statuses = $this->animalStatusesOf($reg);
+
+        $list = collect($reg->animal_ids ?? [])
+            ->map(function ($id) use ($animals, $statuses) {
+                $animal = $animals->get($id);
+                if (! $animal) {
+                    return null;
+                }
+
+                // Clone so the same animal in two registrations doesn't share a status
+                $animal = clone $animal;
+                $entry = $statuses[(string) $id] ?? null;
+                $animal->setAttribute('event_status', $entry['status'] ?? null);
+                $animal->setAttribute('event_reason', $entry['reason'] ?? null);
+
+                return $animal;
+            })
+            ->filter()
+            ->values();
+
+        $reg->setAttribute('animals', $list);
+    });
+}
 }
