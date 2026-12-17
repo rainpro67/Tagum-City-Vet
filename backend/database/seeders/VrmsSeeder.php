@@ -389,26 +389,11 @@ class VrmsSeeder extends Seeder
                 StockLog::create([
                     'stock_item_id' => $item->id,
                     'stock_batch_id' => $batch->id,
-                    'action' => 'received',
+                    'action' => 'add',
                     'quantity_change' => $tot,
-                    'given_by' => 'Head Admin',
                     'reason' => 'Initial stock batch received',
                     'logged_at' => now()->subDays(10),
                 ]);
-
-                if ($tot > $rem) {
-                    StockLog::create([
-                        'stock_item_id' => $item->id,
-                        'stock_batch_id' => $batch->id,
-                        'action' => 'used',
-                        'quantity_change' => -($tot - $rem),
-                        'animal_details' => 'Bantay · Dog (Aspin)',
-                        'owner_name' => 'Juan Dela Cruz',
-                        'given_by' => 'Eli Torrenueva',
-                        'reason' => 'Outreach vaccination & clinic usage',
-                        'logged_at' => now()->subDays(2),
-                    ]);
-                }
             }
         }
     }

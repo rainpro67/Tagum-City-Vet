@@ -7,11 +7,13 @@ use App\Models\Animal;
 use App\Models\Booking;
 use App\Models\BookingScheduleBlock;
 use App\Models\Client;
+use App\Models\MedicineHistory;
 use App\Models\ServiceRecord;
 use App\Models\StockBatch;
 use App\Models\StockItem;
 use App\Models\StockLog;
 use App\Services\AuditLogger;
+use App\Services\StockItemLifecycle;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +23,10 @@ use Illuminate\Support\Str;
 
 class BookingController extends Controller
 {
+    public function __construct(private readonly StockItemLifecycle $stockItemLifecycle)
+    {
+    }
+
     public const TIME_SLOTS = [
         '08:00 AM - 09:00 AM',
         '09:00 AM - 10:00 AM',
@@ -155,6 +161,7 @@ class BookingController extends Controller
 
         $booking = new Booking();
         $booking->forceFill([
+            'booking_code' => $this->nextBookingCode(),
             'client_id' => $client->id,
             'client_name' => $client->name,
             'contact' => $client->contact,
@@ -178,6 +185,20 @@ class BookingController extends Controller
         $booking->load('client');
 
         return response()->json(['data' => $this->present($booking)], 201);
+    }
+
+    private function nextBookingCode(): string
+    {
+        $prefix = 'BK-' . now()->year . '-';
+        $lastCode = Booking::query()
+            ->where('booking_code', 'like', $prefix . '%')
+            ->orderByDesc('booking_code')
+            ->value('booking_code');
+        $nextNumber = $lastCode
+            ? (int) substr($lastCode, strlen($prefix)) + 1
+            : 1;
+
+        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -380,22 +401,36 @@ class BookingController extends Controller
             $chosen = $animal['medicine'] ?? null;
             abort_unless($chosen, 422, 'No medicine was chosen for this animal.');
 
+            StockItem::query()->lockForUpdate()->findOrFail((int) $chosen['stockItemId']);
             $batch = $this->usableBatch((int) $chosen['stockBatchId'], (int) $chosen['stockItemId'], $heads);
             $batch->decrement('remaining_units', $heads);
+            if ($batch->fresh()->remaining_units <= 0) {
+                $batch->update(['status' => 'depleted']);
+
+                StockLog::create([
+                    'stock_item_id' => $batch->stock_item_id,
+                    'stock_batch_id' => $batch->id,
+                    'user_id' => $request->user()->id,
+                    'action' => 'depleted',
+                    'quantity_change' => 0,
+                    'reason' => 'Batch used up',
+                    'logged_at' => now(),
+                ]);
+            }
             $medicine = StockItem::find($batch->stock_item_id)?->name;
             $lotNo = $batch->lot_number;
-
-            StockLog::forceCreate([
-                'stock_item_id' => $batch->stock_item_id,
+            MedicineHistory::insert(array_fill(0, $heads, [
                 'stock_batch_id' => $batch->id,
-                'action' => 'used',
-                'quantity_change' => -$heads,
-                'animal_details' => trim(($animal['name'] ?? '') . ' · ' . ($animal['animal_code'] ?? $animal['id'])),
-                'owner_name' => $booking->client_name,
-                'given_by' => $staff,
-                'reason' => $booking->service . ' · ' . $booking->booking_code,
-                'logged_at' => now(),
-            ]);
+                'animal_id' => $animal['id'],
+                'user_id' => $request->user()->id,
+                'amount' => 1,
+                'unit' => $batch->item?->unit ?? 'dose',
+                'given_at' => now(),
+            ]));
+            $this->stockItemLifecycle->removeIfOutOfStock(
+                (int) $batch->stock_item_id,
+                (int) $request->user()->id
+            );
         }
 
         ServiceRecord::forceCreate([

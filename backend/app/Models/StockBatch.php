@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockBatch extends Model
 {
@@ -35,6 +36,16 @@ class StockBatch extends Model
 
     public function stockItem(): BelongsTo
     {
-        return $this->belongsTo(StockItem::class);
+        return $this->belongsTo(StockItem::class)->withTrashed();
+    }
+
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(StockItem::class, 'stock_item_id')->withTrashed();
+    }
+
+    public function history(): HasMany
+    {
+        return $this->hasMany(MedicineHistory::class);
     }
 }

@@ -11,9 +11,11 @@ return new class extends Migration
         $columns = ['client_id' => true, 'animal_id' => true, 'event_id' => true, 'booking_id' => true];
 
         // Foreign keys on these columns would block the type change
-        foreach (Schema::getForeignKeys('service_records') as $key) {
-            if (array_intersect($key['columns'], array_keys($columns))) {
-                Schema::table('service_records', fn (Blueprint $t) => $t->dropForeign($key['name']));
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            foreach (Schema::getForeignKeys('service_records') as $key) {
+                if (array_intersect($key['columns'], array_keys($columns))) {
+                    Schema::table('service_records', fn (Blueprint $t) => $t->dropForeign($key['name']));
+                }
             }
         }
 

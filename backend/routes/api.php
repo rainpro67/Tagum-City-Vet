@@ -32,6 +32,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard/bookings/upcoming', [DashboardController::class, 'upcomingBookings']);
         Route::get('/dashboard/events', [DashboardController::class, 'events']);
         Route::get('/heatmap', [HeatmapController::class, 'index']);
+        Route::get('/animals/search', [StockController::class, 'searchAnimals']);
 
         Route::get('/incidents', [IncidentController::class, 'index']);
         Route::get('/incidents/export', [IncidentController::class, 'export']);
@@ -61,7 +62,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/events/{event}/registrations/{registration}', [EventController::class, 'updateRegistration']);
 
         Route::get('/stocks', [StockController::class, 'index']);
+        Route::delete('/stocks/{item}', [StockController::class, 'destroyItem']);
+        Route::get('/stocks/{item}/history/export', [StockController::class, 'exportHistory']);
+        Route::get('/stocks/{item}/history', [StockController::class, 'history']);
         Route::post('/stocks/batches', [StockController::class, 'storeBatch']);
+        Route::post('/stocks/batches/{batch}/use', [StockController::class, 'useBatch']);
         Route::post('/stocks/batches/{batch}/adjust', [StockController::class, 'adjustBatch']);
         Route::post('/stocks/batches/{batch}/dispose', [StockController::class, 'disposeBatch']);
 

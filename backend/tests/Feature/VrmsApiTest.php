@@ -203,6 +203,24 @@ class VrmsApiTest extends TestCase
             'time_slot' => '09:00 AM - 10:00 AM',
         ], $headers)->assertCreated()->json('data');
 
+        $medicine = $this->getJson("/api/v1/bookings/{$createdBooking['id']}/medicines", $headers)
+            ->assertOk()
+            ->json('data.0');
+        $this->assertNotEmpty($medicine['batches']);
+
+        $this->patchJson("/api/v1/bookings/{$createdBooking['id']}/status", [
+            'status' => 'Approved',
+            'stock_item_id' => $medicine['id'],
+            'stock_batch_id' => $medicine['batches'][0]['id'],
+        ], $headers)->assertOk()->assertJsonPath('data.status', 'Approved');
+
+        $this->patchJson("/api/v1/bookings/{$createdBooking['id']}/animals/{$animalId}/status", [
+            'status' => 'Approved',
+        ], $headers)->assertOk();
+        $this->patchJson("/api/v1/bookings/{$createdBooking['id']}/animals/{$animalId}/status", [
+            'status' => 'Completed',
+        ], $headers)->assertOk();
+
         $this->patchJson("/api/v1/bookings/{$createdBooking['id']}/status", [
             'status' => 'Completed',
         ], $headers)->assertOk()->assertJsonPath('data.status', 'Completed');

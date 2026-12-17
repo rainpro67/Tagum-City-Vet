@@ -50,9 +50,14 @@ export const eventsApi = {
 
 export const stocksApi = {
   list: (params) => api.get('/stocks', { params }).then(r => r.data),
+  deleteItem: (itemId) => api.delete(`/stocks/${itemId}`).then(r => r.data),
+  history: (itemId, params) => api.get(`/stocks/${itemId}/history`, { params }).then(r => r.data),
+  exportHistory: (itemId, params) => api.get(`/stocks/${itemId}/history/export`, { params, responseType: 'blob' }).then(r => r.data),
   addBatch: (payload) => api.post('/stocks/batches', payload).then(r => r.data),
+  useBatch: (batchId, payload) => api.post(`/stocks/batches/${batchId}/use`, payload).then(r => r.data),
   adjustBatch: (batchId, payload) => api.post(`/stocks/batches/${batchId}/adjust`, payload).then(r => r.data),
   disposeBatch: (batchId, payload) => api.post(`/stocks/batches/${batchId}/dispose`, payload).then(r => r.data),
+  searchAnimals: (params) => api.get('/animals/search', { params }).then(r => r.data),
 }
 
 export const clientsApi = {

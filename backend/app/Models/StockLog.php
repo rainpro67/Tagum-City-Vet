@@ -10,11 +10,9 @@ class StockLog extends Model
     protected $fillable = [
         'stock_item_id',
         'stock_batch_id',
+        'user_id',
         'action',
         'quantity_change',
-        'animal_details',
-        'owner_name',
-        'given_by',
         'reason',
         'logged_at',
     ];
@@ -29,11 +27,21 @@ class StockLog extends Model
 
     public function stockItem(): BelongsTo
     {
-        return $this->belongsTo(StockItem::class);
+        return $this->belongsTo(StockItem::class)->withTrashed();
+    }
+
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(StockItem::class, 'stock_item_id')->withTrashed();
     }
 
     public function batch(): BelongsTo
     {
         return $this->belongsTo(StockBatch::class, 'stock_batch_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

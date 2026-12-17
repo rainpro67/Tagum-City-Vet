@@ -47,9 +47,18 @@ return new class extends Migration
         });
 
         // Copy the client's details onto existing bookings
-        DB::statement('UPDATE bookings b JOIN clients c ON c.id = b.client_id
-            SET b.client_name = c.name, b.contact = c.contact, b.address = c.address
-            WHERE b.client_name IS NULL');
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('UPDATE bookings
+                SET client_name = (SELECT name FROM clients WHERE clients.id = bookings.client_id),
+                    contact = (SELECT contact FROM clients WHERE clients.id = bookings.client_id),
+                    address = (SELECT address FROM clients WHERE clients.id = bookings.client_id)
+                WHERE client_name IS NULL
+                    AND EXISTS (SELECT 1 FROM clients WHERE clients.id = bookings.client_id)');
+        } else {
+            DB::statement('UPDATE bookings b JOIN clients c ON c.id = b.client_id
+                SET b.client_name = c.name, b.contact = c.contact, b.address = c.address
+                WHERE b.client_name IS NULL');
+        }
     }
 
     public function down(): void
