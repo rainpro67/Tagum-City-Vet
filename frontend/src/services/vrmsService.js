@@ -33,9 +33,13 @@ export const bookingsApi = {
   schedule: (date) => api.get('/bookings/schedule', { params: { date } }).then(r => r.data),
   toggleSchedule: (payload) => api.post('/bookings/schedule', payload).then(r => r.data),
   saveScheduleBatch: (payload) => api.post('/bookings/schedule/batch', payload).then(r => r.data),
+    medicines: (id) => api.get(`/bookings/${id}/medicines`).then(r => r.data),
+  animalRecords: (id, animalId) => api.get(`/bookings/${id}/animals/${animalId}/records`).then(r => r.data),
+  updateAnimalStatus: (id, animalId, payload) => api.patch(`/bookings/${id}/animals/${animalId}/status`, payload).then(r => r.data),
 }
 
 export const eventsApi = {
+  updateRegistrationAnimal: (eventId, regId, animalId, payload) => api.patch(`/events/${eventId}/registrations/${regId}/animals/${animalId}/status`, payload).then(r => r.data),
   list: (params) => api.get('/events', { params }).then(r => r.data),
   verifyClient: (clientCode) => api.get('/events/verify-client', { params: { client_code: clientCode } }).then(r => r.data),
   create: (payload) => api.post('/events', payload).then(r => r.data),

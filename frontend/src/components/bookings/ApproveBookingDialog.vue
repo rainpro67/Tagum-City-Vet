@@ -19,6 +19,7 @@
           :loading="loading"
           @filter="filterItems"
           @update:model-value="batch = null"
+          behavior="menu"
         >
           <template #no-option>
             <q-item><q-item-section>No medicine with enough stock</q-item-section></q-item>
@@ -33,6 +34,7 @@
           label="Lot number"
           outlined
           :disable="!item"
+          behavior="menu"
         />
         <p class="wf-hint">{{ heads }} dose(s) needed. Stock is deducted when each animal is completed.</p>
       </template>

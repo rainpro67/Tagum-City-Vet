@@ -60,6 +60,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/events/{event}/registrations', [EventController::class, 'registrations']);
         Route::post('/events/{event}/registrations', [EventController::class, 'storeRegistration']);
         Route::patch('/events/{event}/registrations/{registration}', [EventController::class, 'updateRegistration']);
+        Route::patch('/events/{event}/registrations/{registration}', [EventController::class, 'updateRegistration']);
+Route::patch('/events/{event}/registrations/{registration}/animals/{animalId}/status', [EventController::class, 'updateRegistrationAnimal']);
 
         Route::get('/stocks', [StockController::class, 'index']);
         Route::delete('/stocks/{item}', [StockController::class, 'destroyItem']);

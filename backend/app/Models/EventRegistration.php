@@ -11,6 +11,7 @@ class EventRegistration extends Model
         'event_id',
         'client_id',
         'animal_ids',
+        'animal_statuses',
         'status',
         'rejection_reason',
         'registered_at',
