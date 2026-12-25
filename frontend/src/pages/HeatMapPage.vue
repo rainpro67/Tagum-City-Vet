@@ -1,51 +1,20 @@
 <template>
-  <q-page class="vrms-page heat-map-page">
-    <div class="vrms-page-header">
-      <div>
-        <div class="vrms-title-bar"></div>
-        <h1 class="vrms-h1">Heat Map</h1>
-        <p class="vrms-sub">Tagum City barangay incidents, outreach events, and service activity.</p>
-      </div>
-
-      <div class="row items-center q-gutter-sm no-print">
-        <q-btn-toggle
-          v-model="program"
-          dense
-          unelevated
-          no-caps
-          toggle-color="primary"
-          color="white"
-          text-color="grey-8"
-          :options="[
-            { label: 'All Programs', value: 'all' },
-            { label: 'Vaccination', value: 'v' },
-            { label: 'Livestock', value: 'l' },
-            { label: 'Castration', value: 'c' },
-          ]"
-        />
-        <q-btn outline color="primary" no-caps rounded icon="dashboard" label="Dashboard" to="/dashboard" />
-      </div>
-    </div>
-
-    <p v-if="error" class="heat-map-error" role="alert">{{ error }}</p>
-    <div v-else-if="loading" class="row justify-center q-py-xl heat-map-loading" role="status">
-      <q-spinner color="primary" size="42px" />
-    </div>
-
-    <BarangayHeatMap
-      v-else-if="data"
-      :barangays="data.barangays"
-      :incidents="data.incidents"
-      :events="data.events"
+  <q-page class="heat-map-page" :style-fn="fill">
+    <HeatMapView
+      v-model:program="program"
+      v-model:period="period"
+      :data="data"
+      :loading="loading"
+      :error="error"
       :focus-incident-id="ui.focusIncidentId"
     />
   </q-page>
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import BarangayHeatMap from '@/components/BarangayHeatMap.vue'
+import HeatMapView from '@/components/heatmap/HeatMapView.vue'
 import { heatmapApi } from '@/services/vrmsService'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -53,34 +22,60 @@ import { useUiStore } from '@/stores/ui'
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
+// Shrink the sidebar while the heat map is open, then give it back
+const nav = inject('vrmsNav', null)
+onMounted(() => nav?.autoMini(true))
+onBeforeUnmount(() => nav?.autoMini(false))
 const program = ref('all')
+const period = ref(ui.focusIncidentId ? 'all' : '7')
 const loading = ref(true)
 const data = ref(null)
 const error = ref('')
+let latest = 0
 
-async function loadHeatmap() {
+const fill = (offset) => ({ height: `calc(100vh - ${offset}px)` })
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+function range () {
+  if (period.value === 'all') return {}
+  const to = new Date()
+  const from = new Date()
+  if (period.value === 'month') from.setDate(1)
+  else from.setDate(from.getDate() - (Number(period.value) - 1))
+  return { from: iso(from), to: iso(to) }
+}
+
+async function loadHeatmap () {
+  const id = ++latest
   loading.value = true
   error.value = ''
   try {
-    data.value = await heatmapApi.get({ program: program.value })
+    const result = await heatmapApi.get({ program: program.value, ...range() })
+    if (id === latest) data.value = result
   } catch (requestError) {
     if (requestError.response?.status === 401) {
       auth.clearSession()
       await router.replace('/login')
       return
     }
-    error.value = requestError.message || 'Unable to load the heat map.'
+    if (id === latest) {
+      data.value = null
+      error.value = requestError.message || 'Unable to load the heat map.'
+    }
   } finally {
-    loading.value = false
+    if (id === latest) loading.value = false
   }
 }
 
-watch(program, loadHeatmap)
+watch([program, period], loadHeatmap)
 onMounted(loadHeatmap)
 </script>
 
 <style scoped>
-.heat-map-page{min-width:0}
-.heat-map-error{margin:0 0 16px;padding:10px 14px;border:1px solid #f0c3bf;border-radius:10px;background:#fdecea;color:#8f1a13;font-size:13px}
-.heat-map-loading{padding:24px;color:#66756c}
+.heat-map-page{position:relative;min-width:0;min-height:0!important;overflow:hidden}
+</style>
+
+<style>
+/* Not scoped: removes the layout's padding around the map, only while this page is shown */
+.ct.ct-dashboard:has(.heat-map-page){height:var(--vrms-vh,100vh);min-height:0;padding:0;overflow:hidden}
 </style>
