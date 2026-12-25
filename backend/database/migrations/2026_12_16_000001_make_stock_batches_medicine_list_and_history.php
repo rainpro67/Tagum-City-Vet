@@ -34,12 +34,7 @@ return new class extends Migration
             }
         }
 
-        if (Schema::getConnection()->getDriverName() !== 'sqlite'
-            && Schema::hasColumn('stock_batches', 'stock_item_id')) {
-            Schema::table('stock_batches', function (Blueprint $t) {
-                $t->dropConstrainedForeignId('stock_item_id');
-            });
-        }
+      
 
         // Existing history rows and tables are preserved.
 
